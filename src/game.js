@@ -12,7 +12,7 @@ export class GameWorld {
 
   // 重設整個世界（每次按 ▶ 前呼叫）
   clear() {
-    this.sprites = new Map()          // name -> sprite
+    this.sprites = new Set()          // 改為 Set，支援同名角色共存
     this.background = { color: '#c8e6c9' } // 預設草地綠
     this.texts = []
   }
@@ -54,13 +54,27 @@ export class GameWorld {
     sprite.消滅 = destroy
     sprite.銷毀 = destroy
     sprite.碰到 = (其他) => {
-      // 其他可能是名字字串，也可能是角色物件（Pyodide 的 JSProxy）
-      const o = typeof 其他 === 'string'
-        ? world.getSprite(其他)
-        : (其他 && 其他.name ? world.getSprite(其他.name) : null)
-      if (!o) return false
-      return sprite.x < o.x + o.w && sprite.x + sprite.w > o.x &&
-             sprite.y < o.y + o.h && sprite.y + sprite.h > o.y
+      // 若其他是字串（例如 "金幣"），回傳第一個碰到的該類角色物件
+      if (typeof 其他 === 'string') {
+        for (const o of world.sprites) {
+          if (o === sprite || o.name !== 其他) continue
+          if (sprite.x < o.x + o.w && sprite.x + sprite.w > o.x &&
+              sprite.y < o.y + o.h && sprite.y + sprite.h > o.y) {
+            return o // 回傳被碰到的物件，這樣 Python 端能直接拿到它
+          }
+        }
+        return false
+      } 
+      // 若其他是物件（例如 金幣1），直接檢查該物件
+      else if (其他 && typeof 其他 === 'object') {
+        const o = 其他
+        if (sprite.x < o.x + o.w && sprite.x + sprite.w > o.x &&
+            sprite.y < o.y + o.h && sprite.y + sprite.h > o.y) {
+          return o // 回傳被碰到的自己，作為 True 使用
+        }
+        return false
+      }
+      return false
     }
     sprite.跳 = () => {
       // 簡單跳躍：上拋再落下（300ms），邊跳邊重繪
@@ -78,20 +92,27 @@ export class GameWorld {
       requestAnimationFrame(tick)
     }
 
-    this.sprites.set(name, sprite)
+    this.sprites.add(sprite)
     return sprite
   }
 
   getSprite(name) {
-    return this.sprites.get(name)
+    // 回傳第一個找到的同名角色（向下相容舊 API 或供參考）
+    for (const s of this.sprites) {
+      if (s.name === name) return s
+    }
+    return null
   }
 
   removeSprite(target) {
-    const name = typeof target === 'string'
-      ? target
-      : (target && target.name ? target.name : null)
-    if (name) {
-      this.sprites.delete(name)
+    if (typeof target === 'string') {
+      // 如果傳字串，刪除畫面上所有該名字的角色
+      for (const s of this.sprites) {
+        if (s.name === target) this.sprites.delete(s)
+      }
+    } else if (target && typeof target === 'object') {
+      // 刪除指定的單一角色物件
+      this.sprites.delete(target)
     }
   }
 
@@ -105,10 +126,10 @@ export class GameWorld {
     this.texts.push({ text, x: this.canvas.width / 2, y: 60 })
   }
 
-  // AABB 碰撞（第 11 步接進 Python API）
+  // AABB 碰撞（保留向下相容）
   hit(a, b) {
-    const s1 = this.sprites.get(a)
-    const s2 = this.sprites.get(b)
+    const s1 = typeof a === 'string' ? this.getSprite(a) : a
+    const s2 = typeof b === 'string' ? this.getSprite(b) : b
     if (!s1 || !s2) return false
     return s1.x < s2.x + s2.w && s1.x + s1.w > s2.x &&
            s1.y < s2.y + s2.h && s1.y + s1.h > s2.y
@@ -124,7 +145,7 @@ export class GameWorld {
       ctx.fillRect(0, 0, canvas.width, canvas.height)
     }
     // 角色
-    for (const s of this.sprites.values()) {
+    for (const s of this.sprites) {
       if (!s.visible) continue
       if (s.image) {
         ctx.drawImage(s.image, s.x, s.y, s.w, s.h)

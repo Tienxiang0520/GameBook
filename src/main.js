@@ -609,9 +609,13 @@ function openChangelog() {
     <div class="modal changelog-modal">
       <div class="changelog-header">
         <h3>📢 版本更新紀錄</h3>
-        <span class="version-badge">v1.1 最新版</span>
+        <span class="version-badge">v1.2 最新版</span>
       </div>
       <div class="changelog-body">
+        <div class="changelog-item">
+          <div class="title">👯 多實例與群體碰撞支援</div>
+          <div class="desc">同名角色（如多個「金幣」）不再互相覆蓋！且 <code>碰到("金幣")</code> 現在會直接回傳被碰到的物件，支援 <code>目標 = 貓.碰到("金幣")</code> 輕鬆針對單一物件刪除。</div>
+        </div>
         <div class="changelog-item">
           <div class="title">🗑️ 新增「刪除物件」指令</div>
           <div class="desc">支援 <code>金幣.刪除()</code> 或 <code>刪除(金幣)</code>！同時支援 <code>移除</code>、<code>消滅</code>、<code>銷毀</code> 等同義詞。</div>
