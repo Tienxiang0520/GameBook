@@ -83,6 +83,8 @@ export class GameWorld {
       return false
     }
     sprite.跳 = () => {
+      if (sprite.isJumping) return // 防連跳：還在空中時不能再跳
+      sprite.isJumping = true
       // 簡單跳躍：上拋再落下（300ms），邊跳邊重繪
       const startY = sprite.y
       const start = performance.now()
@@ -92,8 +94,12 @@ export class GameWorld {
         const t = Math.min(1, (now - start) / DURATION)
         sprite.y = startY - HEIGHT * Math.sin(Math.PI * t)
         world.render()
-        if (t < 1) requestAnimationFrame(tick)
-        else sprite.y = startY
+        if (t < 1) {
+          requestAnimationFrame(tick)
+        } else {
+          sprite.y = startY // 確實回到原本的高度
+          sprite.isJumping = false // 解除跳躍狀態
+        }
       }
       requestAnimationFrame(tick)
     }
