@@ -48,7 +48,7 @@ export class GameWorld {
     sprite.位置 = (x, y) => { sprite.x = x; sprite.y = y }
     sprite.隱藏 = () => { sprite.visible = false }
     sprite.出現 = () => { sprite.visible = true }
-    const destroy = () => { world.removeSprite(sprite.name) }
+    const destroy = () => { world.removeSprite(sprite) }
     sprite.刪除 = destroy
     sprite.移除 = destroy
     sprite.消滅 = destroy
