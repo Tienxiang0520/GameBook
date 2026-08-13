@@ -1,0 +1,622 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #app {
+  height: 100%;
+  font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── 工具列 ─────────────────────────── */
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #4caf50;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+#toolbar .brand {
+  font-size: 18px;
+  font-weight: bold;
+  margin-right: 12px;
+}
+
+#toolbar .brand .en {
+  font-size: 12px;
+  opacity: 0.8;
+  margin-left: 4px;
+}
+
+#toolbar .spacer {
+  flex: 1;
+}
+
+#toolbar button {
+  font-size: 15px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  cursor: pointer;
+}
+
+#toolbar button:hover:not(:disabled) {
+  background: #e8f5e9;
+}
+
+#toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#btn-run {
+  background: #ff9800;
+  color: #fff;
+  font-weight: bold;
+}
+
+/* 執行中：▶ 執行 變成 ⏹ 停止（紅色，一眼看出遊戲在跑） */
+#btn-run.running {
+  background: #e53935;
+}
+
+#btn-run.running:hover:not(:disabled) {
+  background: #c62828;
+}
+
+#btn-run:hover:not(:disabled) {
+  background: #fb8c00;
+}
+
+/* ── 素材庫面板 ───────────────────────── */
+#asset-panel {
+  width: 220px;
+  flex-shrink: 0;
+  background: #fafafa;
+  border-left: 2px solid #ddd;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+#asset-panel[hidden] {
+  display: none;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.panel-header button {
+  font-size: 13px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: #4caf50;
+  color: #fff;
+  cursor: pointer;
+}
+
+.asset-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.asset-group-title {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: bold;
+  color: #4caf50;
+  border-bottom: 1px solid #e0e0e0;
+  padding-bottom: 4px;
+  margin-top: 6px;
+}
+
+.asset-card {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  padding: 6px;
+  cursor: pointer;
+  text-align: center;
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.asset-card:hover {
+  border-color: #4caf50;
+  background: #e8f5e9;
+}
+
+.asset-card img {
+  width: 100%;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.asset-card .asset-name {
+  display: block;
+  margin-top: 4px;
+  word-break: break-all;
+}
+
+.asset-card .asset-emoji {
+  font-size: 28px;
+  display: block;
+  height: 48px;
+  line-height: 48px;
+}
+
+/* ── 像素畫編輯器 ───────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px 20px;
+  max-width: 460px;
+  width: 92%;
+  text-align: center;
+}
+
+.modal h3 {
+  margin-bottom: 10px;
+}
+
+.pe-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 8px 0;
+}
+
+.pe-row input {
+  flex: 1;
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.pe-row button,
+.pe-close {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #4caf50;
+  color: #fff;
+  cursor: pointer;
+}
+
+.pe-close {
+  margin-top: 8px;
+  background: #9e9e9e;
+}
+
+.pe-canvas {
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: crosshair;
+  touch-action: none;
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+
+.pe-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  margin: 10px 0;
+}
+
+.pe-swatch {
+  width: 26px;
+  height: 26px;
+  border: 2px solid #ddd;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pe-swatch.active {
+  border-color: #333;
+  transform: scale(1.15);
+}
+
+.pe-eraser {
+  background: #fff;
+  border: 2px dashed #ccc;
+  font-size: 14px;
+}
+
+/* ── 版本更新彈窗 ─────────────────────── */
+.changelog-modal {
+  max-width: 540px;
+  text-align: left;
+}
+
+.changelog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  border-bottom: 2px solid #e8f5e9;
+  padding-bottom: 8px;
+}
+
+.changelog-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #2e7d32;
+}
+
+.version-badge {
+  background: #ff9800;
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+
+.changelog-body {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.changelog-item {
+  background: #fafafa;
+  border-left: 4px solid #4caf50;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.changelog-item .title {
+  font-weight: bold;
+  color: #2e7d32;
+  margin-bottom: 2px;
+}
+
+.changelog-item .desc {
+  color: #444;
+  font-size: 13px;
+}
+
+/* ── 教學彈窗 ───────────────────────── */
+.tut-modal {
+  max-width: 620px;
+  text-align: left;
+}
+
+.tut-modal h3 {
+  text-align: center;
+}
+
+.tut-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+  justify-content: center;
+}
+
+.tut-tab {
+  padding: 6px 14px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fafafa;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.tut-tab.active {
+  background: #4caf50;
+  color: #fff;
+  border-color: #4caf50;
+}
+
+.tut-page {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #333;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.tut-page h4 {
+  margin: 10px 0 4px;
+  color: #4caf50;
+}
+
+.tut-page p {
+  margin: 4px 0;
+}
+
+.tut-page code {
+  background: #f0f4f0;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: Consolas, monospace;
+  font-size: 13px;
+}
+
+.tut-tip {
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-top: 10px;
+}
+
+.tut-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tut-table th,
+.tut-table td {
+  border: 1px solid #e0e0e0;
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tut-table th {
+  background: #e8f5e9;
+}
+
+.tut-table code {
+  background: #f0f4f0;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+.tut-code {
+  background: #f5f5f5;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 10px;
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  margin: 8px 0;
+}
+
+.tut-copy {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #ff9800;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.tut-copy:hover {
+  background: #fb8c00;
+}
+
+/* ── 設定面板 ───────────────────────── */
+.settings-modal {
+  max-width: 360px;
+}
+
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 15px;
+}
+
+.set-row select,
+.set-row input[type="range"] {
+  flex: 1;
+  max-width: 200px;
+}
+
+.set-row button {
+  flex: 1;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: #4caf50;
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* ── 符號面板（方向鍵等難打的符號）───────── */
+.symbol-popover {
+  position: fixed;
+  z-index: 50;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(6, 44px);
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.symbol-popover[hidden] {
+  display: none;
+}
+
+.symbol-popover button {
+  height: 40px;
+  font-size: 20px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fafafa;
+  cursor: pointer;
+}
+
+.symbol-popover button:hover {
+  background: #e8f5e9;
+  border-color: #4caf50;
+}
+
+/* ── 工作區 ─────────────────────────── */
+#workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+#editor-pane {
+  flex: 1;
+  min-width: 0;
+  border-right: 2px solid #ddd;
+  overflow: hidden;
+}
+
+#editor {
+  height: 100%;
+}
+
+#game-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+  position: relative;
+}
+
+#game-canvas {
+  background: #fff;
+  border: 1px solid #ccc;
+  image-rendering: pixelated;
+}
+
+#message-bar {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  background: #fff3cd;
+  color: #856404;
+  border: 1px solid #ffeeba;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 14px;
+  display: none;
+  white-space: pre-wrap;
+}
+
+#message-bar.show {
+  display: block;
+}
+
+/* ── Loading 遮罩 ───────────────────── */
+#loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.9);
+  z-index: 10;
+}
+
+#loading-overlay[hidden] {
+  display: none;
+}
+
+.loading-box {
+  font-size: 22px;
+  color: #4caf50;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ── 素材右鍵選單 ─────────────────────── */
+.asset-context-menu {
+  position: fixed;
+  z-index: 1000;
+  background: #ffffff;
+  border: 1px solid #d0d0d0;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  padding: 6px;
+  min-width: 160px;
+  max-width: 240px;
+  font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+}
+
+.asset-context-menu[hidden] {
+  display: none;
+}
+
+.asset-context-menu .ctx-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #333333;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  word-break: break-all;
+  line-height: 1.4;
+}
+
+.asset-context-menu .ctx-item.danger {
+  color: #d32f2f;
+  font-weight: bold;
+  background: #fff5f5;
+}
+
+.asset-context-menu .ctx-item.danger:hover {
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+.asset-context-menu .ctx-item.disabled {
+  color: #757575;
+  background: #f5f5f5;
+  cursor: not-allowed;
+}
+
+.asset-context-menu .ctx-item.disabled:hover {
+  background: #eeeeee;
+}
