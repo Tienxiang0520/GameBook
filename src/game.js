@@ -54,10 +54,13 @@ export class GameWorld {
     sprite.消滅 = destroy
     sprite.銷毀 = destroy
     sprite.碰到 = (其他) => {
+      // 雙方如果有任何一方被隱藏，就不算碰撞
+      if (!sprite.visible) return false
+
       // 若其他是字串（例如 "金幣"），回傳第一個碰到的該類角色物件
       if (typeof 其他 === 'string') {
         for (const o of world.sprites) {
-          if (o === sprite || o.name !== 其他) continue
+          if (o === sprite || o.name !== 其他 || !o.visible) continue
           if (sprite.x < o.x + o.w && sprite.x + sprite.w > o.x &&
               sprite.y < o.y + o.h && sprite.y + sprite.h > o.y) {
             return o // 回傳被碰到的物件，這樣 Python 端能直接拿到它
@@ -68,6 +71,9 @@ export class GameWorld {
       // 若其他是物件（例如 金幣1），直接檢查該物件
       else if (其他 && typeof 其他 === 'object') {
         const o = 其他
+        // 如果對方被隱藏，或者已經從世界上刪除，就不算碰撞
+        if (!o.visible || !world.sprites.has(o)) return false
+
         if (sprite.x < o.x + o.w && sprite.x + sprite.w > o.x &&
             sprite.y < o.y + o.h && sprite.y + sprite.h > o.y) {
           return o // 回傳被碰到的自己，作為 True 使用
