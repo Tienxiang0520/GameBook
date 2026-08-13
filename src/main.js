@@ -662,8 +662,12 @@ function openChangelog() {
 const btnTutorial = document.querySelector('#btn-tutorial')
 btnTutorial.addEventListener('click', openTutorial)
 
-// 範例遊戲：第一支「吃金幣」
-const TUTORIAL_EXAMPLE = `背景("草原")
+// 範例遊戲庫：提供不同複雜度的寫法參考
+const TUTORIAL_EXAMPLES = [
+  {
+    name: '🏃 第一支遊戲：吃金幣（基礎操作）',
+    desc: '💡 方向鍵移動，碰到金幣播聲音。最基礎的遊戲架構！',
+    code: `背景("草原")
 音樂("遊樂園")
 貓 = 角色("貓", 100, 200)
 金幣 = 角色("金幣", 500, 200)
@@ -672,10 +676,57 @@ def 更新():
     if 按著("→"):
         貓.往右(5)
     if 貓.碰到(金幣):
-        金幣.隱藏()
+        金幣.刪除()
         音效("金幣")
-        文字("拿到金幣了！")
-`
+        文字("拿到金幣了！")`
+  },
+  {
+    name: '🦘 動作遊戲：障礙閃避（跳躍與循環）',
+    desc: '💡 障礙物會一直往左飛，按空白鍵讓角色跳起來躲避它！',
+    code: `背景("天空")
+狗 = 角色("狗", 100, 300)
+石頭 = 角色("寶石", 600, 310)
+
+def 更新():
+    # 石頭一直往左滾，出界就回到右邊重新來
+    石頭.往左(6)
+    if 石頭.x < 0:
+        石頭.位置(600, 310)
+        
+    # 按空白鍵跳躍
+    if 按著("空白"):
+        狗.跳()
+        
+    if 狗.碰到(石頭):
+        音效("失敗")
+        文字("碰！被砸到了！")
+        石頭.刪除()`
+  },
+  {
+    name: '⚔️ 冒險遊戲：打怪收集（多實例與群體碰撞）',
+    desc: '💡 結合上下左右自由移動，與 v1.2 的「群體碰撞」。用變數接住被碰到的目標並獨立刪除。',
+    code: `背景("沙漠")
+英雄 = 角色("恐龍", 100, 200)
+
+# 同時放三顆愛心
+愛心1 = 角色("愛心", 300, 100)
+愛心2 = 角色("愛心", 400, 300)
+愛心3 = 角色("愛心", 500, 200)
+
+def 更新():
+    # 支援 WSAD 自由移動
+    if 按著("w"): 英雄.往上(5)
+    if 按著("s"): 英雄.往下(5)
+    if 按著("a"): 英雄.往左(5)
+    if 按著("d"): 英雄.往右(5)
+    
+    # 群體碰撞：只要碰到任何叫「愛心」的，就把「它」抓出來
+    目標 = 英雄.碰到("愛心")
+    if 目標:
+        目標.刪除()
+        音效("跳躍")`
+  }
+]
 
 // 指令表：指令 / 做什麼 / 例子
 const TUTORIAL_COMMANDS = [
@@ -701,6 +752,9 @@ function openTutorial() {
   const cmdRows = TUTORIAL_COMMANDS.map(([cmd, what, eg]) => `
     <tr><td><code>${escapeHtml(cmd)}</code></td><td>${escapeHtml(what)}</td><td><code>${escapeHtml(eg)}</code></td></tr>
   `).join('')
+  
+  const egOptions = TUTORIAL_EXAMPLES.map((eg, i) => `<option value="${i}">${eg.name}</option>`).join('')
+
   overlay.innerHTML = `
     <div class="modal tut-modal">
       <h3>📖 教學</h3>
@@ -766,10 +820,15 @@ function openTutorial() {
         <p class="tut-tip">💡 提示：在遊戲執行時按下這些按鍵，<code>按著("鍵位")</code> 就會觸發！</p>
       </div>
       <div class="tut-page" data-page="example" hidden>
-        <p>這是第一支「吃金幣」小遊戲。按下面的按鈕，它會自動貼進左邊的編輯器，然後按 ▶ 執行！</p>
-        <pre class="tut-code">${escapeHtml(TUTORIAL_EXAMPLE)}</pre>
+        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
+          <strong>挑選範例：</strong>
+          <select id="tut-eg-select" style="padding: 4px 8px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px;">
+            ${egOptions}
+          </select>
+        </div>
+        <p class="tut-tip" id="tut-eg-desc">${TUTORIAL_EXAMPLES[0].desc}</p>
+        <pre class="tut-code" id="tut-eg-code">${escapeHtml(TUTORIAL_EXAMPLES[0].code)}</pre>
         <button class="tut-copy">📋 複製到編輯器</button>
-        <p class="tut-tip">💡 範例在做的事：貓咪按 → 往右走；碰到金幣，金幣藏起來、播聲音、說「拿到金幣了！」。</p>
       </div>
       <button class="pe-close">✖ 關閉</button>
     </div>
@@ -780,11 +839,24 @@ function openTutorial() {
       overlay.querySelectorAll('.tut-page').forEach((p) => { p.hidden = p.dataset.page !== btn.dataset.tab })
     })
   })
+
+  // 範例切換邏輯
+  const sel = overlay.querySelector('#tut-eg-select')
+  const descEl = overlay.querySelector('#tut-eg-desc')
+  const codeEl = overlay.querySelector('#tut-eg-code')
+  sel.addEventListener('change', () => {
+    const eg = TUTORIAL_EXAMPLES[sel.value]
+    descEl.textContent = eg.desc
+    codeEl.innerHTML = escapeHtml(eg.code)
+  })
+
   overlay.querySelector('.tut-copy').addEventListener('click', () => {
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: TUTORIAL_EXAMPLE } })
+    const eg = TUTORIAL_EXAMPLES[sel.value]
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: eg.code } })
     showMessage('📋 範例已貼進編輯器，按 ▶ 執行！')
     overlay.remove()
   })
+
   overlay.querySelector('.pe-close').addEventListener('click', () => overlay.remove())
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.remove()
