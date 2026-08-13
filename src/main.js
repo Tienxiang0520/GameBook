@@ -625,6 +625,10 @@ function openChangelog() {
           <div class="title">🦘 物理重力：防連跳機制</div>
           <div class="desc">修正長按空白鍵會讓角色「左腳踩右腳」飛上外太空的 Bug，現在 <code>跳()</code> 一定會乖乖落地才能再次起跳了！</div>
         </div>
+        <div class="changelog-item">
+          <div class="title">📚 教學升級：全新範例遊戲庫</div>
+          <div class="desc">在「📖 教學」的第四分頁中，新增下拉式選單提供三種實用範例（吃金幣、跳躍閃避、打怪收集），一鍵複製直接玩！</div>
+        </div>
 
         <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">✨ v1.1 更新回顧</h4>
         <div class="changelog-item">
