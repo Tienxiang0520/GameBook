@@ -612,10 +612,17 @@ function openChangelog() {
         <span class="version-badge">v1.2 最新版</span>
       </div>
       <div class="changelog-body">
+        <h4 style="margin: 0 0 10px 0; color: #4caf50; border-bottom: 2px solid #e8f5e9; padding-bottom: 6px; font-size: 15px;">🚀 v1.2 重大更新</h4>
         <div class="changelog-item">
           <div class="title">👯 多實例與群體碰撞支援</div>
           <div class="desc">同名角色（如多個「金幣」）不再互相覆蓋！且 <code>碰到("金幣")</code> 現在會直接回傳被碰到的物件，支援 <code>目標 = 貓.碰到("金幣")</code> 輕鬆針對單一物件刪除。</div>
         </div>
+        <div class="changelog-item">
+          <div class="title">🛡️ 防連發與隱藏碰撞優化</div>
+          <div class="desc">角色 <code>隱藏()</code> 或 <code>刪除()</code> 後，碰撞判定立刻失效！不再會發生金幣吃掉後音效還一直叫的靈異現象。</div>
+        </div>
+
+        <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">✨ v1.1 更新回顧</h4>
         <div class="changelog-item">
           <div class="title">🗑️ 新增「刪除物件」指令</div>
           <div class="desc">支援 <code>金幣.刪除()</code> 或 <code>刪除(金幣)</code>！同時支援 <code>移除</code>、<code>消滅</code>、<code>銷毀</code> 等同義詞。</div>
