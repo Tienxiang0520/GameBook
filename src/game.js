@@ -82,14 +82,14 @@ export class GameWorld {
       }
       return false
     }
-    sprite.跳 = () => {
+    sprite.跳 = (高度 = 40) => {
       if (sprite.isJumping) return // 防連跳：還在空中時不能再跳
       sprite.isJumping = true
       // 簡單跳躍：上拋再落下（300ms），邊跳邊重繪
       const startY = sprite.y
       const start = performance.now()
       const DURATION = 300
-      const HEIGHT = 40
+      const HEIGHT = 高度
       const tick = (now) => {
         const t = Math.min(1, (now - start) / DURATION)
         sprite.y = startY - HEIGHT * Math.sin(Math.PI * t)
