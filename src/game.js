@@ -413,7 +413,8 @@ export class GameWorld {
     textItem.設定位置 = (新X, 新Y) => { textItem.x = Number(新X); textItem.y = Number(新Y) }
     textItem.大小 = (新大小) => { textItem.size = Math.max(12, Math.min(120, Number(新大小))) }
     textItem.顏色 = (新顏色 = '黑色') => { textItem.color = normalizeTint(新顏色) || '#333333'; world.render() }
-    textItem.內容 = (新內容) => { textItem.text = String(新內容); world.render() }
+    textItem.取得內容 = () => textItem.text
+    textItem.設定內容 = (新內容) => { textItem.text = String(新內容); world.render() }
     textItem.隱藏 = () => { textItem.visible = false }
     textItem.出現 = () => { textItem.visible = true }
     textItem.刪除 = () => {
@@ -422,7 +423,8 @@ export class GameWorld {
     }
     Object.assign(textItem, {
       set_position: textItem.設定位置, set_size: textItem.大小, set_color: textItem.顏色,
-      set_text: textItem.內容, hide: textItem.隱藏, show: textItem.出現, delete: textItem.刪除,
+      get_text: textItem.取得內容, set_text: textItem.設定內容,
+      hide: textItem.隱藏, show: textItem.出現, delete: textItem.刪除,
     })
 
     // 同一句話連續出現時原地更新，避免每幀疊加（例如碰到時的提示文字）
@@ -465,22 +467,22 @@ export class GameWorld {
       item.w = Math.max(80, Number(新寬度))
       item.h = Math.max(36, Number(新高度 ?? 新寬度))
     }
-    item.內容 = (新內容 = undefined) => {
-      if (新內容 === undefined) return item.label
+    item.取得內容 = () => item.label
+    item.設定內容 = (新內容) => {
       item.label = String(新內容)
       item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
       world.render()
       return item.label
     }
-    item.數值 = (新數值 = undefined) => {
-      if (新數值 === undefined) return item.value
+    item.取得數值 = () => item.value
+    item.設定數值 = (新數值) => {
       item.value = Math.max(0, Math.min(100, Number(新數值)))
       world.render()
       return item.value
     }
     item.已勾選 = () => item.checked
     item.設定勾選 = (狀態 = true) => { item.checked = Boolean(狀態); world.render() }
-    item.選擇 = () => item.options[item.selectedIndex] || item.label
+    item.取得選項 = () => item.options[item.selectedIndex] || item.label
     item.顏色 = (顏色 = '原色') => { item.tintColor = normalizeTint(顏色); world.render() }
     item.隱藏 = () => { item.visible = false; world.render() }
     item.出現 = () => { item.visible = true; world.render() }
@@ -491,9 +493,10 @@ export class GameWorld {
     }
     item.刪除 = () => { world.removeUiElement(item); world.render() }
     Object.assign(item, {
-      set_position: item.設定位置, set_size: item.大小, set_text: item.內容,
-      get_value: item.數值, set_value: item.數值,
-      is_checked: item.已勾選, set_checked: item.設定勾選, selected: item.選擇,
+      set_position: item.設定位置, set_size: item.大小,
+      get_text: item.取得內容, set_text: item.設定內容,
+      get_value: item.取得數值, set_value: item.設定數值,
+      is_checked: item.已勾選, set_checked: item.設定勾選, get_selected: item.取得選項,
       set_color: item.顏色, hide: item.隱藏, show: item.出現,
       clicked: item.被點擊, delete: item.刪除,
     })

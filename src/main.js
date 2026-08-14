@@ -371,6 +371,8 @@ import traceback as _gb_traceback
 function translateError(err) {
   const msg = errorText(err)
   if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
+  if (/AttributeError:[\s\S]*(內容|數值|選擇)/.test(msg)) return 'v1.5 已拆分 UI 讀寫語法：使用 .取得內容()／.設定內容()、.取得數值()／.設定數值() 或 .取得選項()'
+  if (/AttributeError:[\s\S]*selected/.test(msg)) return '英文選項讀取語法已改成 .get_selected()，例如：level = difficulty.get_selected()'
   if (/AttributeError/.test(msg) && /(移除|消滅|銷毀|remove|destroy)/.test(msg)) return '刪除物件現在統一使用 .刪除()；英文請使用 .delete()'
   if (/NameError: name '(刪除|移除|消滅|銷毀|delete|remove|destroy)' is not defined/.test(msg)) return '請把物件寫在前面：金幣.刪除()；英文寫成 coin.delete()'
   let keyword = msg.match(/got an unexpected keyword argument ['"]([^'"]+)['"]/)
@@ -382,7 +384,7 @@ function translateError(err) {
   if (/was never closed|unexpected EOF|unmatched '\('/.test(msg)) return '括號沒關起來！每個 ( 都要有一個對應的 )'
   if (/IndentationError/.test(msg)) return '縮排怪怪的！if 和 def 下面的程式要往前空 4 格'
   m = msg.match(/AttributeError: '([^']+)' object has no attribute '([^']+)'/)
-  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個、碰到就刪除；文字與 UI 可用：設定位置、大小、顏色、隱藏、出現`
+  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個、碰到就刪除；文字與 UI 可用：取得內容、設定內容、取得數值、設定數值、取得選項、已勾選、設定勾選、設定位置、大小、顏色、隱藏、出現、刪除`
   m = msg.match(/TypeError: '([^']+)' object is not callable/)
   if (m) return `「${m[1]}」不是可以呼叫的函式，檢查是不是少打了括號`
   if (/SyntaxError/.test(msg)) return '寫法有點不對。檢查：是不是打到全形符號（（），，）？還是少了冒號（:）？'
@@ -1057,7 +1059,7 @@ function openChangelog() {
         </div>
         <div class="changelog-item">
           <div class="title">✏️ Scene 文字編輯</div>
-          <div class="desc">頂層 <code>文字()</code> 不必執行就會顯示，也能直接拖曳、放大及右鍵改色；指定變數後可用 <code>.內容()</code> 原地更新倒數或分數。</div>
+          <div class="desc">頂層 <code>文字()</code> 不必執行就會顯示，也能直接拖曳、放大及右鍵改色；指定變數後可用 <code>.設定內容()</code> 原地更新倒數或分數。</div>
         </div>
         <div class="changelog-item">
           <div class="title">🧱 完整 UI 元件</div>
@@ -1283,7 +1285,7 @@ def update():
 時間顯示 = 文字("剩餘時間：5 秒", 321, 113, 24, "#ff9800")
 
 def 更新():
-    時間顯示.內容(f"剩餘時間：{剩餘時間('開始')} 秒")
+    時間顯示.設定內容(f"剩餘時間：{剩餘時間('開始')} 秒")
     if 每隔(2, "提示"):
         音效("點擊")
     if 時間到("開始"):
@@ -1353,12 +1355,12 @@ def update():
 
 def 更新():
     # 滑桿數值同步到進度條
-    血量條.數值(音量滑桿.數值())
+    血量條.設定數值(音量滑桿.取得數值())
 
     if 開始按鈕.被點擊():
-        角色名稱 = 角色清單.選擇()
-        難度名稱 = 難度選項.選擇()
-        提示.內容(f"{角色名稱}・{難度名稱}模式")
+        角色名稱 = 角色清單.取得選項()
+        難度名稱 = 難度選項.取得選項()
+        提示.設定內容(f"{角色名稱}・{難度名稱}模式")
         if 音效開關.已勾選():
             音效("點擊")`,
     codeEn: `background("夜晚")
@@ -1384,7 +1386,7 @@ notice = toast("Adjust settings and press Start", 210, 410, 300, 46)
 def update():
     preview.set_value(volume.get_value())
     if start.clicked():
-        notice.set_text(f"{characters.selected()} · {difficulty.selected()}")
+        notice.set_text(f"{characters.get_selected()} · {difficulty.get_selected()}")
         if sound_option.is_checked():
             sound("點擊")`
   }
@@ -1430,10 +1432,10 @@ const TUTORIAL_COMMANDS = [
   ['取得X() / 取得Y()', 'get_x() / get_y()', '取得角色現在的座標', 'x = 貓.取得X()', 'x = cat.get_x()'],
   ['大小(寬, 高)', 'set_size(width, height)', '設定文字大小或 UI 寬高', '按鈕元件.大小(200, 60)', 'start.set_size(200, 60)'],
   ['顏色("紅色")', 'set_color("red")', '改變角色、文字或 UI 顏色', '貓.顏色("#ef5350")', 'cat.set_color("#ef5350")'],
-  ['內容("新文字")', 'set_text("New text")', '讀取或更新文字與 UI 內容', '時間顯示.內容("剩下 3 秒")', 'timer.set_text("3 seconds")'],
-  ['數值() / 數值(75)', 'get_value() / set_value(75)', '讀取或設定滑桿、進度條數值', '血量條.數值(75)', 'health.set_value(75)'],
+  ['取得內容() / 設定內容("新文字")', 'get_text() / set_text("New text")', '讀取或設定文字與 UI 內容', '時間顯示.設定內容("剩下 3 秒")', 'timer.set_text("3 seconds")'],
+  ['取得數值() / 設定數值(75)', 'get_value() / set_value(75)', '讀取或設定滑桿、進度條數值', '血量條.設定數值(75)', 'health.set_value(75)'],
   ['已勾選() / 設定勾選(True)', 'is_checked() / set_checked(True)', '讀取或設定勾選框', '音效開關.設定勾選(True)', 'sound_option.set_checked(True)'],
-  ['選擇()', 'selected()', '讀取選項或清單目前項目', '難度 = 難度選項.選擇()', 'level = difficulty.selected()'],
+  ['取得選項()', 'get_selected()', '讀取選項或清單目前項目', '難度 = 難度選項.取得選項()', 'level = difficulty.get_selected()'],
   ['隱藏() / 出現()', 'hide() / show()', '隱藏或顯示角色、文字、UI', '金幣.隱藏()', 'coin.hide()'],
   ['刪除()', 'delete()', '刪除角色、文字或 UI', '金幣.刪除()', 'coin.delete()'],
 ]
