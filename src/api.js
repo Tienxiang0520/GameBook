@@ -216,6 +216,9 @@ export function createGameApi(world, pressedKeys) {
     get_lives() { return world.getLives() },
     start_timer(seconds) { world.startTimer(seconds) },
     game_over(message, success) { world.setGameOver(message, success) },
+    on_key_press(key, callback) { world.onKeyPress(key, callback) },
+    on_timer_end(callback) { world.onTimerEnd(callback) },
+    on_zero_lives(callback) { world.onZeroLives(callback) },
   }
 }
 
@@ -456,6 +459,15 @@ def 開始倒數(秒數):
 def 遊戲結束(訊息="遊戲結束！", 成功=True):
     __gb.game_over(訊息, 成功)
 
+def 按鍵按下時(按鍵, 函式):
+    __gb.on_key_press(按鍵, 函式)
+
+def 倒數結束時(函式):
+    __gb.on_timer_end(函式)
+
+def 生命歸零時(函式):
+    __gb.on_zero_lives(函式)
+
 set_score = 設定分數
 add_score = 加分
 get_score = 目前分數
@@ -464,4 +476,7 @@ lose_life = 扣生命
 get_lives = 目前生命
 start_timer = 開始倒數
 game_over = 遊戲結束
+on_key_press = 按鍵按下時
+on_timer_end = 倒數結束時
+on_zero_lives = 生命歸零時
 `

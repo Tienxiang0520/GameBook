@@ -76,6 +76,13 @@ export class GameWorld {
     }
     this.restartButtonBounds = null
     this.focusedInput = null
+    this.eventListeners = {
+      collisions: [],
+      clicks: [],
+      keyPresses: [],
+      timerEnd: null,
+      zeroLives: null,
+    }
   }
 
   setBackgroundColor(color) {
@@ -213,29 +220,29 @@ export class GameWorld {
     }
 
     sprite.說 = (內容, 秒數 = null) => {
-      let duration = 秒數
-      if (typeof 秒數 === 'object' && 秒數 !== null) {
-        if ('秒數' in 秒數) duration = 秒數.秒數
-        else if ('seconds' in 秒數) duration = 秒數.seconds
-      }
-      const text = String(內容 ?? '')
-      if (!text) {
-        sprite.speech = null
-      } else {
-        const dur = duration != null ? Number(duration) : null
-        if (dur != null && (!Number.isFinite(dur) || dur < 0)) {
+      const duration = typeof 秒數 === 'object' && 秒數 !== null
+        ? (秒數.秒數 ?? 秒數.seconds ?? null)
+        : 秒數
+      if (duration != null) {
+        const num = Number(duration)
+        if (!Number.isFinite(num) || num < 0) {
           throw new Error('說() 的秒數必須是 0 或正數，例如：貓.說("你好！", 秒數=2)')
         }
-        sprite.speech = {
-          text,
-          remaining: dur != null && dur > 0 ? dur : null,
-        }
+        sprite.speech = { text: String(內容 ?? ''), remaining: num }
+      } else {
+        sprite.speech = { text: String(內容 ?? ''), remaining: null }
       }
       world.render()
     }
     sprite.停止說話 = () => {
       sprite.speech = null
       world.render()
+    }
+    sprite.碰到時 = (target, callback) => {
+      world.onCollision(sprite, target, callback)
+    }
+    sprite.點擊時 = (callback) => {
+      world.onClick(sprite, callback)
     }
 
     // 英文指令別名：教學可切換成英文，功能與中文完全相同。
@@ -252,6 +259,7 @@ export class GameWorld {
       collides: sprite.碰到, collided_with: sprite.碰到哪一個,
       delete_on_collision: sprite.碰到就刪除, jump: sprite.跳,
       say: sprite.說, stop_saying: sprite.停止說話,
+      on_collision: sprite.碰到時, on_click: sprite.點擊時,
     })
 
     this.sprites.add(sprite)
@@ -511,7 +519,11 @@ export class GameWorld {
     this.hud.lives = Math.trunc(val)
     this.render()
     if (this.hud.lives <= 0) {
-      this.setGameOver('遊戲結束！', false)
+      if (this.eventListeners.zeroLives) {
+        this.invokeCallback(this.eventListeners.zeroLives)
+      } else {
+        this.setGameOver('遊戲結束！', false)
+      }
     }
   }
 
@@ -524,7 +536,11 @@ export class GameWorld {
     this.hud.lives = Math.max(0, this.hud.lives - Math.trunc(val))
     this.render()
     if (this.hud.lives <= 0) {
-      this.setGameOver('遊戲結束！', false)
+      if (this.eventListeners.zeroLives) {
+        this.invokeCallback(this.eventListeners.zeroLives)
+      } else {
+        this.setGameOver('遊戲結束！', false)
+      }
     }
   }
 
@@ -567,9 +583,121 @@ export class GameWorld {
     if (this.hud.timer != null && this.hud.timer > 0) {
       this.hud.timer = Math.max(0, this.hud.timer - dt)
       if (this.hud.timer === 0) {
-        this.setGameOver('時間到！', false)
+        if (this.eventListeners.timerEnd) {
+          this.invokeCallback(this.eventListeners.timerEnd)
+        } else {
+          this.setGameOver('時間到！', false)
+        }
       } else {
         this.render()
+      }
+    }
+  }
+
+  onCollision(source, target, callback) {
+    if (!source || !callback) return
+    this.eventListeners.collisions.push({
+      source,
+      target,
+      callback,
+      isColliding: false,
+    })
+  }
+
+  onClick(target, callback) {
+    if (!target || !callback) return
+    this.eventListeners.clicks.push({
+      target,
+      callback,
+    })
+  }
+
+  onKeyPress(key, callback) {
+    if (!key || !callback) return
+    const normalized = normalizeControlKey(key, key)
+    this.eventListeners.keyPresses.push({
+      key: normalized,
+      rawKey: String(key).trim(),
+      callback,
+      wasPressed: false,
+    })
+  }
+
+  onTimerEnd(callback) {
+    this.eventListeners.timerEnd = callback
+  }
+
+  onZeroLives(callback) {
+    this.eventListeners.zeroLives = callback
+  }
+
+  updateEventCollisions() {
+    for (const rule of this.eventListeners.collisions) {
+      if (!this.sprites.has(rule.source) || !rule.source.visible) {
+        rule.isColliding = false
+        continue
+      }
+      let hitTarget = null
+      if (typeof rule.target === 'string') {
+        for (const s of this.sprites) {
+          if (s !== rule.source && s.visible && s.name === rule.target && this.hit(rule.source, s)) {
+            hitTarget = s
+            break
+          }
+        }
+      } else if (rule.target && this.sprites.has(rule.target) && rule.target.visible) {
+        if (this.hit(rule.source, rule.target)) {
+          hitTarget = rule.target
+        }
+      }
+
+      if (hitTarget) {
+        if (!rule.isColliding) {
+          rule.isColliding = true
+          this.invokeCallback(rule.callback, hitTarget)
+        }
+      } else {
+        rule.isColliding = false
+      }
+    }
+  }
+
+  updateEventKeys(pressedKeys) {
+    if (!pressedKeys || this.focusedInput) return
+    for (const rule of this.eventListeners.keyPresses) {
+      const isDown = pressedKeys.has(rule.key) || pressedKeys.has(rule.rawKey)
+      if (isDown) {
+        if (!rule.wasPressed) {
+          rule.wasPressed = true
+          this.invokeCallback(rule.callback)
+        }
+      } else {
+        rule.wasPressed = false
+      }
+    }
+  }
+
+  invokeCallback(fn, ...args) {
+    if (!fn) return
+    try {
+      if (typeof fn === 'function') {
+        return fn(...args)
+      }
+      if (typeof fn.call === 'function' || typeof fn.apply === 'function' || typeof fn === 'object') {
+        try {
+          return fn(...args)
+        } catch (err) {
+          if (/takes 0 positional arguments/.test(String(err))) {
+            return fn()
+          }
+          throw err
+        }
+      }
+    } catch (err) {
+      if (typeof this.onError === 'function') {
+        this.onError(err)
+      } else {
+        throw err
       }
     }
   }
@@ -706,8 +834,12 @@ export class GameWorld {
       item.clickPending = false
       return clicked
     }
+    item.點擊時 = (callback) => {
+      world.onClick(item, callback)
+    }
     item.刪除 = () => {
       if (world.focusedInput === item) world.blurInput()
+      world.eventListeners.clicks = world.eventListeners.clicks.filter((r) => r.target !== item)
       world.removeUiElement(item)
       world.render()
     }
@@ -719,6 +851,7 @@ export class GameWorld {
       set_color: item.顏色, hide: item.隱藏, show: item.出現,
       clicked: item.被點擊, delete: item.刪除,
       focus: item.取得焦點 || (() => {}),
+      on_click: item.點擊時,
     })
     this.uiElements.push(item)
     return item
@@ -795,6 +928,11 @@ export class GameWorld {
     }
     if (!target) return null
     target.clickPending = true
+    for (const clickRule of this.eventListeners.clicks) {
+      if (clickRule.target === target) {
+        this.invokeCallback(clickRule.callback, target)
+      }
+    }
     if (target.type === 'checkbox') target.checked = !target.checked
     if (target.type === 'slider') this.dragUiAt(target, x)
     if (target.type === 'options' && target.options.length) {

@@ -261,6 +261,8 @@ window.advanceTime = (milliseconds = 1000 / 60) => {
   world.updatePlayerControls(pressedKeys, Number(milliseconds) / 1000)
   world.updateBoundaries()
   world.updateCollisionDeleteRules()
+  world.updateEventCollisions()
+  world.updateEventKeys(pressedKeys)
   world.updateSpeech(Number(milliseconds) / 1000)
   world.updateHud(Number(milliseconds) / 1000)
   world.render()
@@ -517,6 +519,8 @@ function startLoop() {
         world.updatePlayerControls(pressedKeys, elapsed / 1000)
         world.updateBoundaries()
         world.updateCollisionDeleteRules()
+        world.updateEventCollisions()
+        world.updateEventKeys(pressedKeys)
         world.updateSpeech(elapsed / 1000)
         world.updateHud(elapsed / 1000)
         // 呼叫 Python 的 更新()（每幀重設迴圈計數器；沒定義就略過；遊戲結束則不繼續呼叫）
@@ -1531,6 +1535,14 @@ const TUTORIAL_COMMANDS = [
   ['倒數("開始", 3)', 'countdown("start", 3)', '啟動有名字的倒數計時器', '倒數("關卡", 30)', 'countdown("level", 30)'],
   ['時間到("開始")', 'time_up("start")', '倒數結束時只成立一次', 'if 時間到("開始"): 文字("出發！")', 'if time_up("start"): text("Go!")'],
   ['剩餘時間("開始")', 'time_left("start")', '取得剩餘秒數', '秒數 = 剩餘時間("關卡")', 'seconds = time_left("level")'],
+
+  // ── 🎯 事件與回呼函式（學會 def 後的事件綁定）────────
+  { isCategory: true, zh: '🎯 事件與回呼函式（學會 def 後的事件綁定）', en: '🎯 Event Callbacks (Event Binding)' },
+  ['角色.碰到時(目標, 函式)', 'sprite.on_collision(target, callback)', '當角色剛碰到目標時觸發指定函式（分開再碰才重觸發）', '貓.碰到時(金幣, 得到金幣)', 'cat.on_collision(coin, get_coin)'],
+  ['物件.點擊時(函式)', 'item.on_click(callback)', '當角色或 UI 元件被點擊時觸發指定函式', '開始鈕.點擊時(開始遊戲)', 'start_btn.on_click(start_game)'],
+  ['按鍵按下時("空白", 函式)', 'on_key_press("space", callback)', '當玩家按下特定鍵的瞬間觸發指定函式', '按鍵按下時("空白", 角色跳躍)', 'on_key_press("space", sprite_jump)'],
+  ['倒數結束時(函式)', 'on_timer_end(callback)', '全域倒數計時歸零時觸發指定函式', '倒數結束時(時間到處理)', 'on_timer_end(handle_timeout)'],
+  ['生命歸零時(函式)', 'on_zero_lives(callback)', '生命扣至 0 時觸發指定函式', '生命歸零時(玩家戰敗)', 'on_zero_lives(player_died)'],
 
   // ── ⚡ 進階生命週期────────
   { isCategory: true, zh: '⚡ 進階遊戲迴圈', en: '⚡ Advanced Game Lifecycle' },
