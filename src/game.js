@@ -67,6 +67,7 @@ export class GameWorld {
     this.uiElements = []
     this.movementQueue = []
     this.activeMovement = null
+    this.collisionDeleteRules = []
   }
 
   setBackgroundColor(color) {
@@ -180,6 +181,7 @@ export class GameWorld {
     // 基礎判斷固定回傳布林值；需要取得角色時使用「碰到哪一個」。
     sprite.碰到 = (其他) => Boolean(findCollision(其他))
     sprite.碰到哪一個 = (名稱) => typeof 名稱 === 'string' ? findCollision(名稱) : null
+    sprite.碰到就刪除 = (其他) => { world.addCollisionDeleteRule(sprite, 其他) }
     sprite.跳 = (高度 = 40) => {
       if (sprite.isJumping) return // 防連跳：還在空中時不能再跳
       sprite.isJumping = true
@@ -213,7 +215,8 @@ export class GameWorld {
       set_position: sprite.設定位置, get_x: sprite.取得X, get_y: sprite.取得Y,
       hide: sprite.隱藏, show: sprite.出現, set_color: sprite.顏色,
       is_clicked: sprite.被點擊, delete: sprite.刪除, remove: sprite.移除, destroy: sprite.銷毀,
-      collides: sprite.碰到, collided_with: sprite.碰到哪一個, jump: sprite.跳,
+      collides: sprite.碰到, collided_with: sprite.碰到哪一個,
+      delete_on_collision: sprite.碰到就刪除, jump: sprite.跳,
     })
 
     this.sprites.add(sprite)
@@ -342,6 +345,41 @@ export class GameWorld {
       sprite.controlVelocityY = inputY * speed * sprite.controlBounceY
       sprite.x += sprite.controlVelocityX * dt
       sprite.y += sprite.controlVelocityY * dt
+    }
+  }
+
+  addCollisionDeleteRule(source, target) {
+    if (!source || target == null) return
+    const normalizedTarget = typeof target === 'string' ? target.trim() : target
+    if (!normalizedTarget || normalizedTarget === source) return
+    const duplicate = this.collisionDeleteRules.some((rule) => (
+      rule.source === source && rule.target === normalizedTarget
+    ))
+    if (!duplicate) this.collisionDeleteRules.push({ source, target: normalizedTarget })
+  }
+
+  updateCollisionDeleteRules() {
+    for (let index = this.collisionDeleteRules.length - 1; index >= 0; index--) {
+      const rule = this.collisionDeleteRules[index]
+      if (!this.sprites.has(rule.source)) {
+        this.collisionDeleteRules.splice(index, 1)
+        continue
+      }
+
+      if (typeof rule.target === 'string') {
+        const collided = rule.source.碰到哪一個(rule.target)
+        if (collided) this.removeSprite(collided)
+        continue
+      }
+
+      if (!this.sprites.has(rule.target)) {
+        this.collisionDeleteRules.splice(index, 1)
+        continue
+      }
+      if (rule.source.碰到(rule.target)) {
+        this.removeSprite(rule.target)
+        this.collisionDeleteRules.splice(index, 1)
+      }
     }
   }
 

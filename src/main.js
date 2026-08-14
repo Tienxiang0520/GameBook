@@ -213,6 +213,7 @@ window.advanceTime = (milliseconds = 1000 / 60) => {
   world.updateAutonomousMovement(Number(milliseconds) / 1000)
   world.updatePlayerControls(pressedKeys, Number(milliseconds) / 1000)
   world.updateBoundaries()
+  world.updateCollisionDeleteRules()
   world.render()
   if (sceneController.active) world.renderSelection(sceneController.selected)
 }
@@ -359,7 +360,7 @@ function translateError(err) {
   if (/was never closed|unexpected EOF|unmatched '\('/.test(msg)) return '括號沒關起來！每個 ( 都要有一個對應的 )'
   if (/IndentationError/.test(msg)) return '縮排怪怪的！if 和 def 下面的程式要往前空 4 格'
   m = msg.match(/AttributeError: '([^']+)' object has no attribute '([^']+)'/)
-  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個；文字與 UI 可用：設定位置、大小、顏色、隱藏、出現`
+  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個、碰到就刪除；文字與 UI 可用：設定位置、大小、顏色、隱藏、出現`
   m = msg.match(/TypeError: '([^']+)' object is not callable/)
   if (m) return `「${m[1]}」不是可以呼叫的函式，檢查是不是少打了括號`
   if (/SyntaxError/.test(msg)) return '寫法有點不對。檢查：是不是打到全形符號（（），，）？還是少了冒號（:）？'
@@ -423,6 +424,7 @@ function startLoop() {
         world.updateAutonomousMovement(elapsed / 1000)
         world.updatePlayerControls(pressedKeys, elapsed / 1000)
         world.updateBoundaries()
+        world.updateCollisionDeleteRules()
         // 呼叫 Python 的 更新()（沒定義就略過）
         const updateName = pyodide.runPython(`'更新' if '更新' in globals() else ('update' if 'update' in globals() else '')`)
         if (updateName && !world.hasPendingMovement()) {
@@ -1392,6 +1394,7 @@ const TUTORIAL_COMMANDS = [
   ['跳(高度)', 'jump(height)', '讓角色跳躍', '貓.跳(80)', 'cat.jump(80)'],
   ['碰到(其他)', 'collides(other)', '檢查角色碰撞，固定回傳 True／False', '貓.碰到(金幣)', 'cat.collides(coin)'],
   ['碰到哪一個("名字")', 'collided_with("name")', '取得第一個碰到的同名角色', '目標 = 貓.碰到哪一個("金幣")', 'target = cat.collided_with("coin")'],
+  ['碰到就刪除(其他)', 'delete_on_collision(other)', '持續檢查碰撞並自動刪除目標，不需要 def 更新()', '貓.碰到就刪除(金幣)', 'cat.delete_on_collision(coin)'],
   ['被點擊()', 'is_clicked()', '檢查角色或 UI 是否剛被點擊', '開始鈕.被點擊()', 'start.is_clicked()'],
   ['設定位置(x, y)', 'set_position(x, y)', '設定角色、文字或 UI 的位置', '貓.設定位置(100, 200)', 'cat.set_position(100, 200)'],
   ['取得X() / 取得Y()', 'get_x() / get_y()', '取得角色現在的座標', 'x = 貓.取得X()', 'x = cat.get_x()'],
