@@ -1105,88 +1105,6 @@ function openChangelog() {
           <div class="title">🧱 完整 UI 元件</div>
           <div class="desc">新增文字、輸入框、按鈕、圖片、面板、勾選框、滑桿、進度條、對話框、選項按鈕、清單與提示框；可在 Scene 拖曳、縮放、調色、刪除並同步程式碼。</div>
         </div>
-        <div class="changelog-item">
-          <div class="title">🔎 點場景定位程式碼</div>
-          <div class="desc">點擊 Scene 裡的角色、文字或 UI，編輯器會自動捲到建立行並顯示底色；有 <code>.顏色()</code> 的物件會一起標示顏色行。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">📁 素材自動分類與大型音樂</div>
-          <div class="desc">上傳圖片或音訊後會自動建議角色、背景、UI 圖片、音效或音樂，分類可隨時修改；自訂素材改用 IndexedDB 保存，可容納比舊版更大的音樂檔。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🌐 完整中英文指令</div>
-          <div class="desc">教學指令表與 6 個範例皆可切換中文／English；<code>background()</code>、<code>sprite()</code>、<code>text()</code>、<code>def update()</code> 等英文指令可直接執行，也支援 Scene 即時預覽與回寫。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">📜 長程式編輯改善</div>
-          <div class="desc">修正程式超過 38 行後無法用滾輪瀏覽的問題；教學視窗加寬，完整指令與範例更容易閱讀。</div>
-        </div>
-
-        <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">🎬 v1.3 更新回顧</h4>
-        <div class="changelog-item">
-          <div class="title">👀 寫程式立即看到場景</div>
-          <div class="desc">頂層的 <code>背景()</code> 與 <code>角色()</code> 不必按執行就會顯示；按執行進入 Game，停止後自動回到 Scene。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🖱️ 拖曳與縮放雙向同步</div>
-          <div class="desc">直接拖動角色改位置，或拖右下角控制點改大小，程式碼中的 x、y、大小會跟著更新。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🧩 點素材直接放進場景</div>
-          <div class="desc">點幾次角色素材就新增幾個實例，並自動建立不重複的變數名稱；點背景素材則直接更新場景與程式碼。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🗑️ 場景右鍵刪除</div>
-          <div class="desc">在 Scene 對角色按右鍵，可刪除指定實例並同步移除對應的程式碼行；Game 執行期間不會啟用。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🎨 場景角色調色盤</div>
-          <div class="desc">右鍵角色可選原色或 8 個基本色，選色會同步新增或更新 <code>角色.顏色("#色碼")</code>，也能直接手動輸入色碼。</div>
-        </div>
-
-        <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">🚀 v1.2 更新回顧</h4>
-        <div class="changelog-item">
-          <div class="title">👯 多實例與群體碰撞支援</div>
-          <div class="desc">同名角色（如多個「金幣」）不再互相覆蓋！v1.5 起，<code>碰到("金幣")</code> 固定回傳 True／False；要取得實際物件請使用 <code>目標 = 貓.碰到哪一個("金幣")</code>。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🛡️ 防連發與隱藏碰撞優化</div>
-          <div class="desc">角色 <code>隱藏()</code> 或 <code>刪除()</code> 後，碰撞判定立刻失效！不再會發生金幣吃掉後音效還一直叫的靈異現象。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🦘 物理重力：防連跳機制</div>
-          <div class="desc">修正長按空白鍵會讓角色「左腳踩右腳」飛上外太空的 Bug，現在 <code>跳()</code> 一定會乖乖落地才能再次起跳了！</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">📚 教學升級：全新範例遊戲庫</div>
-          <div class="desc">在「📖 教學」的第四分頁中，新增下拉式選單提供三種實用範例（吃金幣、跳躍閃避、打怪收集），一鍵複製直接玩！</div>
-        </div>
-
-        <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">✨ v1.1 更新回顧</h4>
-        <div class="changelog-item">
-          <div class="title">🗑️ 新增「刪除物件」指令</div>
-          <div class="desc">v1.1 首次加入刪除能力；v1.5 已統一為 <code>金幣.刪除()</code>，英文使用 <code>coin.delete()</code>。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">⌨️ 鍵盤大小寫與英文別名全通</div>
-          <div class="desc"><code>按著("d")</code> 與 <code>按著("D")</code> 通通都能偵測！另外支援 <code>space</code>、<code>right</code>、<code>left</code>、<code>up</code>、<code>down</code> 等按鍵別名。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🎵 音效同名播放優化</div>
-          <div class="desc">精準區分角色圖片與音效檔（如「金幣」圖片與「金幣」聲音），播放音效不再出錯。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">📖 全新教學與鍵盤對照表</div>
-          <div class="desc">教學彈窗升級為四分頁，新增完整「鍵盤鍵位表」，查詢按鍵名稱更方便。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">🧩 素材庫右鍵選單與刪除</div>
-          <div class="desc">在素材卡片點擊右鍵可呼叫自訂選單，自訂上傳與畫圖素材支援右鍵刪除（帶防誤觸確認彈窗）。</div>
-        </div>
-        <div class="changelog-item">
-          <div class="title">📧 聯絡作者功能</div>
-          <div class="desc">新增 <code>📧 信箱</code> 按鈕，遇到問題或有新點子隨時可以一鍵發信給作者。</div>
-        </div>
       </div>
       <button class="pe-close">✖ 關閉</button>
     </div>
@@ -1198,17 +1116,19 @@ function openChangelog() {
   document.body.appendChild(overlay)
 }
 
-// ── 📖 教學（第 27 步）──────────────────
+// ── 📖 教學與範例庫（第 27 步）──────────────────
 const btnTutorial = document.querySelector('#btn-tutorial')
-btnTutorial.addEventListener('click', openTutorial)
+if (btnTutorial) {
+  btnTutorial.addEventListener('click', openTutorial)
+}
 
-// 範例遊戲庫：依 v1.5 九階段教學漸進順序提供
-const TUTORIAL_EXAMPLES = [
+// ── 📖 九堂漸進課程（第 1 課 ~ 第 9 課）──────────────────
+const TUTORIAL_LESSONS = [
   {
-    name: '① 建立場景：我的第一個角色',
-    desc: '💡 基礎第一步：建立背景、角色與標題文字，不需要 def 或縮排。',
-    nameEn: '① Stage 1: My First Sprite',
-    descEn: '💡 Create background, sprite, and text title without functions or indents.',
+    title: '第一課：建立場景與角色',
+    desc: '🌟 認識背景、角色與文字標題。使用「命名參數」指定 x、y、大小，一行指令做一件事，不需要 def 或縮排。',
+    titleEn: 'Lesson 1: Create Scene & Sprite',
+    descEn: '🌟 Background, sprite, and text title. Use named arguments without functions or indents.',
     code: `背景("草原")
 貓 = 角色("貓", x=100, y=200, 大小=64)
 標題 = 文字("歡迎來到 GameBook！", x=320, y=60, 大小=24, 顏色="#ff9800")`,
@@ -1217,10 +1137,10 @@ cat = sprite("貓", x=100, y=200, size=64)
 title = text("Welcome to GameBook!", x=320, y=60, size=24, color="#ff9800")`
   },
   {
-    name: '② 依序動作：角色走一走',
-    desc: '💡 單行動作依程式碼順序排隊播放，用等待控制節奏，最後說話並播放音效。',
-    nameEn: '② Stage 2: Sprite Movement Sequence',
-    descEn: '💡 Actions play in sequence one by one, controlled with wait times.',
+    title: '第二課：依序動作與順序',
+    desc: '🌟 單行動作會依由上而下的順序排隊播放。用「等待()」控制動作間隔節奏，最後說話並播放勝利音效。',
+    titleEn: 'Lesson 2: Sequential Actions',
+    descEn: '🌟 Actions queue and play one by one. Use wait() to control pacing, say() and play sound.',
     code: `背景("草原")
 貓 = 角色("貓", x=100, y=100)
 
@@ -1241,10 +1161,10 @@ cat.say("I arrived!", seconds=2)
 sound("勝利")`
   },
   {
-    name: '③ 玩家控制：一行方向鍵',
-    desc: '💡 一行啟用方向鍵控制，限制在畫面內，碰到金幣自動收集刪除！',
-    nameEn: '③ Stage 3: Arrow Key Control',
-    descEn: '💡 One-line arrow key controls with screen boundaries and auto-collect on collision.',
+    title: '第三課：一行方向鍵控制',
+    desc: '🌟 使用「角色.使用方向鍵()」直接綁定鍵盤控制，搭配「留在畫面內()」和「碰到就刪除()」完成吃金幣！',
+    titleEn: 'Lesson 3: One-line Arrow Key Controls',
+    descEn: '🌟 Use arrow keys directly, clamp to screen borders, and auto-collect coins on contact.',
     code: `背景("海洋")
 貓 = 角色("貓", x=100, y=200)
 金幣 = 角色("金幣", x=500, y=200)
@@ -1261,10 +1181,10 @@ cat.stay_on_screen()
 cat.delete_on_collision(coin)`
   },
   {
-    name: '④ 遊戲狀態：我的第一個分數',
-    desc: '💡 自動在畫布顯示分數 HUD，吃到金幣跳躍並隨機移動位置。',
-    nameEn: '④ Stage 4: My First Score',
-    descEn: '💡 Auto canvas score HUD, jump on collecting coin, and randomize position.',
+    title: '第四課：變數與遊戲分數',
+    desc: '🌟 啟用畫布自動分數 HUD！用「設定分數()」與「加分()」，並在吃到金幣時跳躍與隨機移動。',
+    titleEn: 'Lesson 4: Variables & Score HUD',
+    descEn: '🌟 Auto canvas score HUD with set_score() and add_score(). Jump and reposition coin.',
     code: `背景("沙漠")
 恐龍 = 角色("恐龍", x=100, y=300)
 金幣 = 角色("金幣", x=500, y=300)
@@ -1297,10 +1217,10 @@ def get_coin(target):
 dino.on_collision(coin, get_coin)`
   },
   {
-    name: '⑤ 條件判斷：如果答案正確',
-    desc: '💡 使用隨機數與 if / else 條件判斷，讓角色依結果變色並說話。',
-    nameEn: '⑤ Stage 5: Condition & Random',
-    descEn: '💡 Use random_number and if/else conditions to change sprite color and speech.',
+    title: '第五課：if / else 條件判斷',
+    desc: '🌟 使用「隨機數(1, 10)」抽籤，搭配 if / else 條件判斷，讓角色依結果變換顏色與對話氣泡。',
+    titleEn: 'Lesson 5: if / else Conditions',
+    descEn: '🌟 Draw random number with random_number(1, 10), branching with if/else for sprite tint & speech.',
     code: `背景("夜晚")
 貓 = 角色("貓", x=320, y=240, 大小=64)
 
@@ -1329,10 +1249,10 @@ else:
     sound("失敗")`
   },
   {
-    name: '⑥ 固定次數：重複五次',
-    desc: '💡 for 迴圈逐次排隊移動，能清楚看見每一步的移動過程。',
-    nameEn: '⑥ Stage 6: For Loop (5 Times)',
-    descEn: '💡 For loop actions queue smoothly so each step can be clearly observed.',
+    title: '第六課：for 固定次數循環',
+    desc: '🌟 使用「for 次數 in range(5):」重複執行。動作會平滑依序排隊，可清楚看見每一步的移動過程。',
+    titleEn: 'Lesson 6: for Loop (Fixed Iterations)',
+    descEn: '🌟 Repeat actions with for loop. Actions queue smoothly so each step is clearly animated.',
     code: `背景("天空")
 小鳥 = 角色("鳥", x=60, y=240)
 
@@ -1355,10 +1275,10 @@ bird.say("Reached finish line!", seconds=2)
 sound("勝利")`
   },
   {
-    name: '⑦ 條件循環：走到終點',
-    desc: '💡 while 迴圈持續移動直到滿足條件，內建安全保護防卡死。',
-    nameEn: '⑦ Stage 7: While Loop & Guard',
-    descEn: '💡 While loop keeps moving until condition met, with built-in freeze protection.',
+    title: '第七課：while 條件循環與安全保護',
+    desc: '🌟 while 迴圈持續移動直到滿足條件。GameBook 內建計數守護（Loop Guard），防止無窮迴圈卡死瀏覽器。',
+    titleEn: 'Lesson 7: while Loop & Safety Guard',
+    descEn: '🌟 while loop repeats until condition met, with built-in freeze protection against infinite loops.',
     code: `背景("草原")
 貓 = 角色("貓", x=60, y=200)
 旗子 = 角色("寶石", x=520, y=200)
@@ -1381,14 +1301,14 @@ cat.say("Found the gem!")
 sound("勝利")`
   },
   {
-    name: '⑧ 發生事情時：事件導向回呼',
-    desc: '💡 包含碰到時、點擊時、倒數結束時與生命歸零時等完整事件整合！',
-    nameEn: '⑧ Stage 8: Event-Driven Callbacks',
-    descEn: '💡 Complete event integration: on_collision, on_click, on_timer_end, on_zero_lives.',
+    title: '第八課：事件導向回呼語法',
+    desc: '🌟 事件導向完整整合！學習「碰到時」、「點擊時」、「倒數結束時」與「生命歸零時」，發生特定事件才觸發。',
+    titleEn: 'Lesson 8: Event-Driven Callbacks',
+    descEn: '🌟 Complete event callbacks: on_collision, on_click, on_timer_end, on_zero_lives.',
     code: `背景("夜晚")
 貓 = 角色("貓", x=100, y=200)
 幽靈 = 角色("幽靈", x=500, y=200)
-加分按鈕 = 按鈕("點我多拿 1 分", x=240, y=360, 寬度=180, 高度=46)
+加分按鈕 = 按鈕("點我補血", x=240, y=360, 寬度=160, 高度=46)
 
 設定分數(0)
 設定生命(3)
@@ -1405,7 +1325,7 @@ def 撞到幽靈(目標):
     貓.說("好痛！", 秒數=1)
     幽靈.設定位置(550, 隨機數(100, 300))
 
-def 按鈕加分():
+def 按鈕補血():
     音效("金幣")
     加分(1)
 
@@ -1416,13 +1336,13 @@ def 沒生命了():
     遊戲結束("生命值歸零，再接再厲！", 成功=False)
 
 貓.碰到時(幽靈, 撞到幽靈)
-加分按鈕.點擊時(按鈕加分)
+加分按鈕.點擊時(按鈕補血)
 倒數結束時(時間到)
 生命歸零時(沒生命了)`,
     codeEn: `background("夜晚")
 cat = sprite("貓", x=100, y=200)
 ghost = sprite("幽靈", x=500, y=200)
-add_btn = button("Click for +1 pt", x=240, y=360, width=180, height=46)
+add_btn = button("Click for +1 HP", x=240, y=360, width=160, height=46)
 
 set_score(0)
 set_lives(3)
@@ -1455,10 +1375,10 @@ on_timer_end(on_timeout)
 on_zero_lives(on_die)`
   },
   {
-    name: '⑨ 遊戲引擎：即時更新生命週期',
-    desc: '💡 進階：像真正遊戲引擎一樣，使用 def 開始() 與 def 更新(秒差) 即時運作。',
-    nameEn: '⑨ Stage 9: Engine Lifecycle',
-    descEn: '💡 Advanced: Real-time update loop using def start() and def update(dt).',
+    title: '第九課：遊戲引擎即時生命週期',
+    desc: '🌟 進階篇：像真正遊戲引擎一樣，使用「def 開始()」初始化與「def 更新(秒差)」每幀即時更新遊戲邏輯。',
+    titleEn: 'Lesson 9: Engine Real-Time Lifecycle',
+    descEn: '🌟 Advanced: True game engine lifecycle using def start() and def update(dt) with delta time.',
     code: `背景("夜晚")
 
 def 開始():
@@ -1510,6 +1430,670 @@ def update(dt):
   }
 ]
 
+// ── 🎮 範例遊戲庫（12 款由淺入深的可遊玩小遊戲）──────────────────
+const TUTORIAL_EXAMPLES = [
+  {
+    name: '🌟 01 點擊變色龍（超簡易點擊）',
+    desc: '💡 最簡單的點擊互動：點一下小貓變換顏色，並說出自己的新顏色！',
+    nameEn: '🌟 01 Click Color Chameleon',
+    descEn: '💡 Simplest click interaction: Tap the cat to change color and speech!',
+    code: `背景("草原")
+小貓 = 角色("貓", x=320, y=240, 大小=64)
+文字("點擊小貓換顏色！", x=320, y=60, 大小=20, 顏色="#ff9800")
+
+顏色清單 = ["紅色", "黃色", "綠色", "藍色", "紫色"]
+計數 = 0
+
+def 換顏色():
+    global 計數
+    計數 = 計數 + 1
+    新顏色 = 顏色清單[計數 % len(顏色清單)]
+    小貓.顏色(新顏色)
+    小貓.說(f"我變成 {新顏色} 了！", 秒數=1)
+    音效("勝利")
+
+小貓.點擊時(換顏色)`,
+    codeEn: `background("草原")
+cat = sprite("貓", x=320, y=240, size=64)
+text("Click the cat to change color!", x=320, y=60, size=20, color="#ff9800")
+
+colors = ["red", "yellow", "green", "blue", "purple"]
+count = 0
+
+def change_color():
+    global count
+    count = count + 1
+    new_color = colors[count % len(colors)]
+    cat.set_color(new_color)
+    cat.say(f"I am {new_color} now!", seconds=1)
+    sound("勝利")
+
+cat.on_click(change_color)`
+  },
+  {
+    name: '🏃 02 吃金幣小冒險（基礎控制與加分）',
+    desc: '💡 方向鍵自由移動，碰到金幣獲得加分並隨機跑到新位置！',
+    nameEn: '🏃 02 Coin Collector Adventure',
+    descEn: '💡 Move with arrow keys, touch coins to gain score and randomize position!',
+    code: `背景("草原")
+貓 = 角色("貓", x=100, y=200)
+金幣 = 角色("金幣", x=500, y=200)
+
+設定分數(0)
+貓.使用方向鍵(速度=200)
+貓.留在畫面內()
+
+def 吃到金幣(目標):
+    音效("金幣")
+    加分(1)
+    金幣.設定位置(隨機數(80, 560), 隨機數(80, 380))
+
+貓.碰到時(金幣, 吃到金幣)`,
+    codeEn: `background("草原")
+cat = sprite("貓", x=100, y=200)
+coin = sprite("金幣", x=500, y=200)
+
+set_score(0)
+cat.use_arrow_keys(speed=200)
+cat.stay_on_screen()
+
+def get_coin(target):
+    sound("金幣")
+    add_score(1)
+    coin.set_position(random_number(80, 560), random_number(80, 380))
+
+cat.on_collision(coin, get_coin)`
+  },
+  {
+    name: '🦘 03 小狗障礙跳躍（跳躍與生命）',
+    desc: '💡 石頭持續滾過來，按空白鍵讓小狗起跳躲避！',
+    nameEn: '🦘 03 Doggy Jump & Dodge',
+    descEn: '💡 Rock rolls continuously. Press Space to jump and dodge!',
+    code: `背景("天空")
+小狗 = 角色("狗", x=100, y=300)
+石頭 = 角色("寶石", x=600, y=310)
+
+設定分數(0)
+設定生命(3)
+石頭.持續往左(速度=120)
+
+def 跳躍():
+    小狗.跳(80)
+    音效("跳躍")
+
+def 撞到石頭(目標):
+    音效("失敗")
+    扣生命(1)
+    石頭.設定位置(600, 310)
+
+def 遊戲結束處理():
+    遊戲結束("小心腳下！再試一次！", 成功=False)
+
+小狗.碰到時(石頭, 撞到石頭)
+按鍵按下時("空白", 跳躍)
+生命歸零時(遊戲結束處理)`,
+    codeEn: `background("天空")
+dog = sprite("狗", x=100, y=300)
+rock = sprite("寶石", x=600, y=310)
+
+set_score(0)
+set_lives(3)
+rock.keep_moving_left(speed=120)
+
+def do_jump():
+    dog.jump(80)
+    sound("跳躍")
+
+def hit_rock(target):
+    sound("失敗")
+    lose_life(1)
+    rock.set_position(600, 310)
+
+def on_die():
+    game_over("Watch your step! Try again!", success=False)
+
+dog.on_collision(rock, hit_rock)
+on_key_press("space", do_jump)
+on_zero_lives(on_die)`
+  },
+  {
+    name: '👻 04 抓幽靈大作戰（反彈與限時）',
+    desc: '💡 幽靈在畫面中四處彈跳，在 15 秒倒數結束前盡可能點擊抓幽靈！',
+    nameEn: '👻 04 Ghost Buster (Bouncing Timer)',
+    descEn: '💡 Ghosts bounce on borders. Click to catch them before 15 seconds run out!',
+    code: `背景("夜晚")
+幽靈1 = 角色("幽靈", x=200, y=150)
+幽靈2 = 角色("幽靈", x=450, y=300)
+
+設定分數(0)
+開始倒數(15)
+
+幽靈1.持續往左(速度=90)
+幽靈1.碰到邊緣就反彈()
+幽靈2.持續往上(速度=110)
+幽靈2.碰到邊緣就反彈()
+
+def 抓到幽靈1():
+    音效("勝利")
+    加分(1)
+    幽靈1.設定位置(隨機數(100, 500), 隨機數(80, 350))
+
+def 抓到幽靈2():
+    音效("勝利")
+    加分(1)
+    幽靈2.設定位置(隨機數(100, 500), 隨機數(80, 350))
+
+def 時間到():
+    遊戲結束(f"時間到！你抓到了 {目前分數()} 隻幽靈！", 成功=True)
+
+幽靈1.點擊時(抓到幽靈1)
+幽靈2.點擊時(抓到幽靈2)
+倒數結束時(時間到)`,
+    codeEn: `background("夜晚")
+ghost1 = sprite("幽靈", x=200, y=150)
+ghost2 = sprite("幽靈", x=450, y=300)
+
+set_score(0)
+start_timer(15)
+
+ghost1.keep_moving_left(speed=90)
+ghost1.bounce_on_edge()
+ghost2.keep_moving_up(speed=110)
+ghost2.bounce_on_edge()
+
+def catch1():
+    sound("勝利")
+    add_score(1)
+    ghost1.set_position(random_number(100, 500), random_number(80, 350))
+
+def catch2():
+    sound("勝利")
+    add_score(1)
+    ghost2.set_position(random_number(100, 500), random_number(80, 350))
+
+def on_timeout():
+    game_over(f"Time up! Caught {get_score()} ghosts!", success=True)
+
+ghost1.on_click(catch1)
+ghost2.on_click(catch2)
+on_timer_end(on_timeout)`
+  },
+  {
+    name: '🏎️ 05 賽車高速狂飆（四向閃避）',
+    desc: '💡 方向鍵控制賽車在跑道上下左右穿梭，閃避迎面而來的兩組路障！',
+    nameEn: '🏎️ 05 Highway Racer (4-Way Dodge)',
+    descEn: '💡 Control racer with arrow keys, dodging incoming obstacles across the lanes!',
+    code: `背景("沙漠")
+賽車 = 角色("恐龍", x=100, y=240)
+障礙1 = 角色("寶石", x=600, y=140)
+障礙2 = 角色("寶石", x=600, y=340)
+
+設定分數(0)
+設定生命(3)
+賽車.使用方向鍵(速度=220)
+賽車.留在畫面內()
+
+障礙1.持續往左(速度=140)
+障礙2.持續往左(速度=180)
+
+def 撞到障礙1(目標):
+    音效("失敗")
+    扣生命(1)
+    障礙1.設定位置(600, 隨機數(80, 200))
+
+def 撞到障礙2(目標):
+    音效("失敗")
+    扣生命(1)
+    障礙2.設定位置(600, 隨機數(240, 400))
+
+def 沒生命():
+    遊戲結束("車輛受損過重，遊戲結束！", 成功=False)
+
+賽車.碰到時(障礙1, 撞到障礙1)
+賽車.碰到時(障礙2, 撞到障礙2)
+生命歸零時(沒生命)`,
+    codeEn: `background("沙漠")
+racer = sprite("恐龍", x=100, y=240)
+obs1 = sprite("寶石", x=600, y=140)
+obs2 = sprite("寶石", x=600, y=340)
+
+set_score(0)
+set_lives(3)
+racer.use_arrow_keys(speed=220)
+racer.stay_on_screen()
+
+obs1.keep_moving_left(speed=140)
+obs2.keep_moving_left(speed=180)
+
+def hit_obs1(target):
+    sound("失敗")
+    lose_life(1)
+    obs1.set_position(600, random_number(80, 200))
+
+def hit_obs2(target):
+    sound("失敗")
+    lose_life(1)
+    obs2.set_position(600, random_number(240, 400))
+
+def on_die():
+    game_over("Vehicle wrecked! Game Over!", success=False)
+
+racer.on_collision(obs1, hit_obs1)
+racer.on_collision(obs2, hit_obs2)
+on_zero_lives(on_die)`
+  },
+  {
+    name: '🍎 06 接蘋果大挑戰（重力墜落）',
+    desc: '💡 蘋果從天而降，使用 A/D 鍵左右移動籃子接住掉落的水果！',
+    nameEn: '🍎 06 Apple Catcher Challenge',
+    descEn: '💡 Apples fall from sky. Move basket left/right with A/D keys to catch them!',
+    code: `背景("草原")
+籃子 = 角色("貓", x=320, y=380)
+蘋果 = 角色("愛心", x=320, y=50)
+
+設定分數(0)
+開始倒數(20)
+籃子.使用按鍵("a", "d", "w", "s", 速度=250)
+籃子.留在畫面內()
+蘋果.持續往下(速度=130)
+
+def 接到蘋果(目標):
+    音效("金幣")
+    加分(1)
+    籃子.說("接到囉！", 秒數=1)
+    蘋果.設定位置(隨機數(60, 580), 30)
+
+def 結算():
+    遊戲結束(f"比賽結束！總共接到了 {目前分數()} 顆！", 成功=True)
+
+籃子.碰到時(蘋果, 接到蘋果)
+倒數結束時(結算)`,
+    codeEn: `background("草原")
+basket = sprite("貓", x=320, y=380)
+apple = sprite("愛心", x=320, y=50)
+
+set_score(0)
+start_timer(20)
+basket.use_keys("a", "d", "w", "s", speed=250)
+basket.stay_on_screen()
+apple.keep_moving_down(speed=130)
+
+def catch_apple(target):
+    sound("金幣")
+    add_score(1)
+    basket.say("Caught it!", seconds=1)
+    apple.set_position(random_number(60, 580), 30)
+
+def on_end():
+    game_over(f"Game finished! Caught {get_score()} apples!", success=True)
+
+basket.on_collision(apple, catch_apple)
+on_timer_end(on_end)`
+  },
+  {
+    name: '🏓 07 彈力乒乓球（擋板防禦）',
+    desc: '💡 球在四壁彈跳，控制球拍上下移動攔截彈射過來的球球！',
+    nameEn: '🏓 07 Pong Deflector Defense',
+    descEn: '💡 Ball bounces off borders. Control paddle up & down to block and deflect!',
+    code: `背景("夜晚")
+球拍 = 角色("恐龍", x=60, y=240)
+彈力球 = 角色("星星", x=320, y=240)
+
+設定分數(0)
+設定生命(3)
+球拍.使用方向鍵(速度=220)
+球拍.留在畫面內()
+
+彈力球.持續往左(速度=150)
+彈力球.碰到邊緣就反彈()
+
+def 擋到球(目標):
+    音效("跳躍")
+    加分(1)
+    彈力球.持續往右(速度=隨機數(150, 220))
+
+def 漏球(目標):
+    音效("失敗")
+    扣生命(1)
+    彈力球.設定位置(320, 240)
+    彈力球.持續往右(速度=150)
+
+def 沒命了():
+    遊戲結束(f"挑戰結束，最終得分：{目前分數()}", 成功=False)
+
+球拍.碰到時(彈力球, 擋到球)
+生命歸零時(沒命了)`,
+    codeEn: `background("夜晚")
+paddle = sprite("恐龍", x=60, y=240)
+ball = sprite("星星", x=320, y=240)
+
+set_score(0)
+set_lives(3)
+paddle.use_arrow_keys(speed=220)
+paddle.stay_on_screen()
+
+ball.keep_moving_left(speed=150)
+ball.bounce_on_edge()
+
+def block_ball(target):
+    sound("跳躍")
+    add_score(1)
+    ball.keep_moving_right(speed=random_number(150, 220))
+
+def on_die():
+    game_over(f"Challenge over! Final Score: {get_score()}", success=False)
+
+paddle.on_collision(ball, block_ball)
+on_zero_lives(on_die)`
+  },
+  {
+    name: '🦖 08 恐龍跑酷冒險（多障礙跳躍）',
+    desc: '💡 同時閃避地面的滾動石頭與空中的飛鳥，考驗反應速度！',
+    nameEn: '🦖 08 Dino Runner (Multi-Obstacle)',
+    descEn: '💡 Jump over rolling rocks and duck under flying birds simultaneously!',
+    code: `背景("沙漠")
+恐龍 = 角色("恐龍", x=120, y=320)
+石頭 = 角色("寶石", x=580, y=330)
+飛鳥 = 角色("鳥", x=580, y=200)
+
+設定分數(0)
+設定生命(3)
+石頭.持續往左(速度=130)
+飛鳥.持續往左(速度=160)
+
+def 跳躍():
+    恐龍.跳(80)
+    音效("跳躍")
+
+def 撞到(目標):
+    音效("失敗")
+    扣生命(1)
+    恐龍.說("好痛！", 秒數=1)
+    目標.設定位置(600, 隨機數(180, 340))
+
+def 沒生命():
+    遊戲結束("跑酷結束！再接再厲！", 成功=False)
+
+按鍵按下時("空白", 跳躍)
+恐龍.碰到時(石頭, 撞到)
+恐龍.碰到時(飛鳥, 撞到)
+生命歸零時(沒生命)`,
+    codeEn: `background("沙漠")
+dino = sprite("恐龍", x=120, y=320)
+rock = sprite("寶石", x=580, y=330)
+bird = sprite("鳥", x=580, y=200)
+
+set_score(0)
+set_lives(3)
+rock.keep_moving_left(speed=130)
+bird.keep_moving_left(speed=160)
+
+def jump():
+    dino.jump(80)
+    sound("跳躍")
+
+def on_hit(target):
+    sound("失敗")
+    lose_life(1)
+    dino.say("Ouch!", seconds=1)
+    target.set_position(600, random_number(180, 340))
+
+def on_die():
+    game_over("Run ended! Try again!", success=False)
+
+on_key_press("space", jump)
+dino.on_collision(rock, on_hit)
+dino.on_collision(bird, on_hit)
+on_zero_lives(on_die)`
+  },
+  {
+    name: '💎 09 迷宮尋寶遊戲（多寶藏收集與傳送門）',
+    desc: '💡 收集地圖上所有寶藏，湊齊 3 分才能開啟傳送門過關！',
+    nameEn: '💎 09 Maze Treasure Quest',
+    descEn: '💡 Collect all 3 treasures on map to unlock the portal and win!',
+    code: `背景("草原")
+玩家 = 角色("貓", x=80, y=80)
+寶物1 = 角色("金幣", x=500, y=100)
+寶物2 = 角色("星星", x=120, y=360)
+寶物3 = 角色("愛心", x=520, y=360)
+傳送門 = 角色("幽靈", x=320, y=220)
+
+設定分數(0)
+玩家.使用方向鍵(速度=180)
+玩家.留在畫面內()
+
+def 收集(目標):
+    音效("金幣")
+    加分(1)
+    目標.刪除()
+    if 目前分數() == 3:
+        玩家.說("全部收集齊了！快去傳送門！", 秒數=2)
+
+def 進入傳送門(目標):
+    if 目前分數() >= 3:
+        音效("勝利")
+        遊戲結束("恭喜過關！成功尋獲所有寶藏！", 成功=True)
+    else:
+        玩家.說("還沒收集齊 3 個寶物喔！", 秒數=1)
+
+玩家.碰到時(寶物1, 收集)
+玩家.碰到時(寶物2, 收集)
+玩家.碰到時(寶物3, 收集)
+玩家.碰到時(傳送門, 進入傳送門)`,
+    codeEn: `background("草原")
+player = sprite("貓", x=80, y=80)
+gem1 = sprite("金幣", x=500, y=100)
+gem2 = sprite("星星", x=120, y=360)
+gem3 = sprite("愛心", x=520, y=360)
+portal = sprite("幽靈", x=320, y=220)
+
+set_score(0)
+player.use_arrow_keys(speed=180)
+player.stay_on_screen()
+
+def collect(target):
+    sound("金幣")
+    add_score(1)
+    target.delete()
+    if get_score() == 3:
+        player.say("All treasures collected! Head to portal!", seconds=2)
+
+def enter_portal(target):
+    if get_score() >= 3:
+        sound("勝利")
+        game_over("Victory! All treasures secured!", success=True)
+    else:
+        player.say("Collect 3 treasures first!", seconds=1)
+
+player.on_collision(gem1, collect)
+player.on_collision(gem2, collect)
+player.on_collision(gem3, collect)
+player.on_collision(portal, enter_portal)`
+  },
+  {
+    name: '🏹 10 神射手打靶挑戰（點擊發射與動態目標）',
+    desc: '💡 按按鈕或空白鍵發射飛箭，擊中上下巡邏的靶子賺取高分！',
+    nameEn: '🏹 10 Archer Target Practice',
+    descEn: '💡 Press button or Space to shoot arrows at patrolling targets!',
+    code: `背景("天空")
+靶子1 = 角色("星星", x=520, y=120)
+靶子2 = 角色("星星", x=520, y=320)
+弓箭手 = 角色("恐龍", x=100, y=220)
+發射鈕 = 按鈕("🏹 發射！", x=80, y=380, 寬度=140, 高度=46)
+
+設定分數(0)
+開始倒數(20)
+
+靶子1.持續往下(速度=100)
+靶子1.碰到邊緣就反彈()
+靶子2.持續往上(速度=120)
+靶子2.碰到邊緣就反彈()
+
+def 射擊():
+    箭 = 角色("寶石", x=120, y=220, 大小=24)
+    音效("跳躍")
+    箭.往右(420)
+    箭.碰到就刪除(靶子1)
+    箭.碰到就刪除(靶子2)
+
+def 時間到():
+    遊戲結束(f"射擊結束！總共命中得分：{目前分數()}", 成功=True)
+
+發射鈕.點擊時(射擊)
+按鍵按下時("空白", 射擊)
+倒數結束時(時間到)`,
+    codeEn: `background("天空")
+target1 = sprite("星星", x=520, y=120)
+target2 = sprite("星星", x=520, y=320)
+archer = sprite("恐龍", x=100, y=220)
+shoot_btn = button("🏹 Shoot!", x=80, y=380, width=140, height=46)
+
+set_score(0)
+start_timer(20)
+
+target1.keep_moving_down(speed=100)
+target1.bounce_on_edge()
+target2.keep_moving_up(speed=120)
+target2.bounce_on_edge()
+
+def shoot():
+    arrow = sprite("寶石", x=120, y=220, size=24)
+    sound("跳躍")
+    arrow.move_right(420)
+    arrow.delete_on_collision(target1)
+    arrow.delete_on_collision(target2)
+
+def on_timeout():
+    game_over(f"Practice over! Hits score: {get_score()}", success=True)
+
+shoot_btn.on_click(shoot)
+on_key_press("space", shoot)
+on_timer_end(on_timeout)`
+  },
+  {
+    name: '🧱 11 遊戲設定與 UI 面板（全套介面元件庫）',
+    desc: '💡 包含面板、滑桿、勾選框、選項按鈕、清單與提示框的完整 UI 交互示範！',
+    nameEn: '🧱 11 Game Settings & UI Suite',
+    descEn: '💡 Complete UI demonstration: Panel, Slider, Checkbox, Option Buttons, List, Toast!',
+    code: `背景("夜晚")
+設定板 = 面板("遊戲設定", x=110, y=20, 寬度=510, 高度=440)
+標誌 = 圖片("貓", x=25, y=35, 寬度=80, 高度=80)
+說明 = 對話框("選好設定，再開始冒險！", x=150, y=40, 寬度=400, 高度=80)
+
+音效開關 = 勾選框("開啟音效", x=150, y=140, 寬度=180, 高度=42)
+音量滑桿 = 滑桿("音量", x=350, y=130, 寬度=220, 高度=52)
+血量條 = 進度條("預覽", x=150, y=205, 寬度=220, 高度=42)
+難度選項 = 選項按鈕("簡單 / 普通 / 困難", x=150, y=270, 寬度=420, 高度=52)
+角色清單 = 清單("貓 / 狗 / 兔子", x=150, y=345, 寬度=200, 高度=48)
+開始按鈕 = 按鈕("開始遊戲", x=390, y=340, 寬度=180, 高度=56)
+提示 = 提示框("調整設定後按開始", x=210, y=410, 寬度=300, 高度=46)
+
+def 按下開始():
+    角色名 = 角色清單.取得選項()
+    難度 = 難度選項.取得選項()
+    音量 = 音量滑桿.取得數值()
+    提示.設定內容(f"{角色名}・{難度} (音量:{音量})")
+    if 音效開關.是否勾選():
+        音效("金幣")
+
+開始按鈕.點擊時(按下開始)`,
+    codeEn: `background("夜晚")
+settings = panel("Game Settings", x=110, y=20, width=510, height=440)
+logo = image("貓", x=25, y=35, width=80, height=80)
+msg = dialog("Choose settings and start!", x=150, y=40, width=400, height=80)
+
+sound_opt = checkbox("Sound", x=150, y=140, width=180, height=42)
+vol_slider = slider("Volume", x=350, y=130, width=220, height=52)
+hp_preview = progress_bar("Preview", x=150, y=205, width=220, height=42)
+diff_opt = option_buttons("Easy / Normal / Hard", x=150, y=270, width=420, height=52)
+char_list = list_box("Cat / Dog / Rabbit", x=150, y=345, width=200, height=48)
+start_btn = button("Start Game", x=390, y=340, width=180, height=56)
+toast_hint = toast("Adjust and click Start", x=210, y=410, width=300, height=46)
+
+def on_start():
+    cname = char_list.get_selected()
+    diff = diff_opt.get_selected()
+    vol = vol_slider.get_value()
+    toast_hint.set_text(f"{cname} · {diff} (Vol:{vol})")
+    if sound_opt.is_checked():
+        sound("金幣")
+
+start_btn.on_click(on_start)`
+  },
+  {
+    name: '🚀 12 太空巡航（即時引擎更新模型）',
+    desc: '💡 進階：使用 def 開始() 初始化與 def 更新(秒差) 達成流暢的太空隕石躲避！',
+    nameEn: '🚀 12 Space Odyssey (Engine Loop)',
+    descEn: '💡 Advanced: Real-time update(dt) lifecycle loop with smooth meteor scrolling!',
+    code: `背景("夜晚")
+
+def 開始():
+    global 飛船, 隕石1, 隕石2
+    飛船 = 角色("貓", x=100, y=240)
+    隕石1 = 角色("寶石", x=600, y=160)
+    隕石2 = 角色("星星", x=600, y=320)
+    設定分數(0)
+    設定生命(3)
+
+def 更新(秒差):
+    # 隕石每秒向左平移，越界後重置
+    隕石1.設定位置(隕石1.取得X() - 140 * 秒差, 隕石1.取得Y())
+    if 隕石1.取得X() < -20:
+        隕石1.設定位置(620, 隨機數(60, 220))
+        加分(1)
+
+    隕石2.設定位置(隕石2.取得X() - 180 * 秒差, 隕石2.取得Y())
+    if 隕石2.取得X() < -20:
+        隕石2.設定位置(620, 隨機數(240, 400))
+        加分(1)
+
+    # 即時上下方向鍵控制
+    if 按著("↑"):
+        飛船.設定位置(飛船.取得X(), 飛船.取得Y() - 200 * 秒差)
+    if 按著("↓"):
+        飛船.設定位置(飛船.取得X(), 飛船.取得Y() + 200 * 秒差)
+
+    if 飛船.碰到(隕石1) or 飛船.碰到(隕石2):
+        音效("失敗")
+        扣生命(1)
+        飛船.設定位置(100, 240)
+        if 目前生命() <= 0:
+            遊戲結束(f"任務結束！最終得分：{目前分數()}", 成功=False)`,
+    codeEn: `background("夜晚")
+
+def start():
+    global ship, meteor1, meteor2
+    ship = sprite("貓", x=100, y=240)
+    meteor1 = sprite("寶石", x=600, y=160)
+    meteor2 = sprite("星星", x=600, y=320)
+    set_score(0)
+    set_lives(3)
+
+def update(dt):
+    meteor1.set_position(meteor1.get_x() - 140 * dt, meteor1.get_y())
+    if meteor1.get_x() < -20:
+        meteor1.set_position(620, random_number(60, 220))
+        add_score(1)
+
+    meteor2.set_position(meteor2.get_x() - 180 * dt, meteor2.get_y())
+    if meteor2.get_x() < -20:
+        meteor2.set_position(620, random_number(240, 400))
+        add_score(1)
+
+    if key_down("up"):
+        ship.set_position(ship.get_x(), ship.get_y() - 200 * dt)
+    if key_down("down"):
+        ship.set_position(ship.get_x(), ship.get_y() + 200 * dt)
+
+    if ship.collides(meteor1) or ship.collides(meteor2):
+        sound("失敗")
+        lose_life(1)
+        ship.set_position(100, 240)
+        if get_lives() <= 0:
+            game_over(f"Mission over! Final Score: {get_score()}", success=False)`
+  }
+]
+
 // 指令表：依功能分類與難度分級（入門初階 / 進階語法）
 const TUTORIAL_COMMANDS = [
   // ── 🎬 依序動作（動畫佇列 — 會一行一行依序排隊播放）────────
@@ -1520,7 +2104,7 @@ const TUTORIAL_COMMANDS = [
   // ── 🎮 玩家控制與持續移動（立即生效、持續運作）────────
   { isCategory: true, tier: 'basic', zh: '🎮 玩家控制與持續移動（立即生效、持續運作）', en: '🎮 Player Controls & Continuous Movement' },
   ['使用方向鍵(速度=180)', 'use_arrow_keys(speed=180)', '一行啟用方向鍵連續控制，不需要 def 更新()', '貓.使用方向鍵(速度=180)', 'cat.use_arrow_keys(speed=180)'],
-  ['使用按鍵("a", "d", "w", "s", 速度=180)', 'use_keys("a", "d", "w", "s", speed=180)', '自訂左、右、上、下四個控制鍵', '貓.使用按鍵("a", "d", "w", "s", 速度=180)', 'cat.use_keys("a", "d", "w", "s", speed=180)'],
+  ['使用按鍵("a", "d", "w", "s", 速度=180)', 'use_keys("a", "d", "w", "s", speed=180)', '自訂左、右、上、下四個控制鍵', '貓.使用按鍵("a", "d", "w", "s", speed=180)', 'cat.use_keys("a", "d", "w", "s", speed=180)'],
   ['持續往右 / 持續往左 / 持續往上 / 持續往下', 'keep_moving_right / keep_moving_left / keep_moving_up / keep_moving_down', '讓角色沿一個方向持續自行移動', '雲.持續往左(速度=50)', 'cloud.keep_moving_left(speed=50)'],
   ['停止移動()', 'stop_moving()', '停止角色的自主持續移動', '雲.停止移動()', 'cloud.stop_moving()'],
   ['跳(高度)', 'jump(height)', '讓角色跳躍（有防連跳與重力時間換算）', '貓.跳(80)', 'cat.jump(80)'],
@@ -1614,17 +2198,19 @@ function openTutorial() {
     return `<tr data-tier="${currentTier}"><td><code data-command-zh="${escapeHtml(zh)}" data-command-en="${escapeHtml(en)}">${escapeHtml(zh)}</code></td><td>${escapeHtml(what)}</td><td><code data-example-zh="${escapeHtml(zhExample)}" data-example-en="${escapeHtml(enExample)}">${escapeHtml(zhExample)}</code></td></tr>`
   }).join('')
   
+  const lessonOptions = TUTORIAL_LESSONS.map((l, i) => `<option value="${i}">${l.title}</option>`).join('')
   const egOptions = TUTORIAL_EXAMPLES.map((eg, i) => `<option value="${i}">${eg.name}</option>`).join('')
 
   overlay.innerHTML = `
     <div class="modal tut-modal">
-      <h3>📖 教學</h3>
+      <h3>📖 教學與範例庫</h3>
       <div class="tut-tabs">
         <button class="tut-tab active" data-tab="start">① 怎麼玩</button>
-        <button class="tut-tab" data-tab="commands">② 指令表</button>
-        <button class="tut-tab" data-tab="keys">③ 鍵盤鍵位</button>
-        <button class="tut-tab" data-tab="example">④ 範例遊戲</button>
-        <button class="tut-tab" data-tab="upgrade">⑤ 升級指南</button>
+        <button class="tut-tab" data-tab="lessons">② 漸進教學</button>
+        <button class="tut-tab" data-tab="commands">③ 指令表</button>
+        <button class="tut-tab" data-tab="keys">④ 鍵盤鍵位</button>
+        <button class="tut-tab" data-tab="example">⑤ 範例遊戲</button>
+        <button class="tut-tab" data-tab="upgrade">⑥ 升級指南</button>
       </div>
       <div class="tut-page" data-page="start">
         <h4>第一步：寫程式</h4>
@@ -1640,6 +2226,21 @@ function openTutorial() {
         <p>💾 存檔＝把程式存起來｜🎨 畫圖＝自己畫角色｜🧩 素材庫＝點圖片自動寫好指令<br>
         🔣 符號＝<code>→</code> <code>↑</code> 這些難打的符號｜⚙️＝設定＋匯出你的遊戲</p>
         <p class="tut-tip">💡 小提醒：括號要用半形 <code>(</code> <code>)</code>，打不出來可以按 🔣 符號。</p>
+      </div>
+      <div class="tut-page" data-page="lessons" hidden>
+        <div class="tut-example-toolbar">
+          <strong>選擇課程：</strong>
+          <select id="tut-lesson-select" style="padding: 4px 8px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px;">
+            ${lessonOptions}
+          </select>
+          <div class="tut-language-switch tut-lesson-language" role="group" aria-label="課程語言">
+            <button type="button" class="active" data-lesson-language="zh">中文</button>
+            <button type="button" data-lesson-language="en">English</button>
+          </div>
+        </div>
+        <p class="tut-tip" id="tut-lesson-desc">${TUTORIAL_LESSONS[0].desc}</p>
+        <pre class="tut-code" id="tut-lesson-code">${escapeHtml(TUTORIAL_LESSONS[0].code)}</pre>
+        <button class="tut-lesson-copy tut-copy">📋 複製課程程式碼到編輯器</button>
       </div>
       <div class="tut-page" data-page="commands" hidden>
         <div class="tut-command-toolbar" style="display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap;">
@@ -1694,7 +2295,7 @@ function openTutorial() {
       </div>
       <div class="tut-page" data-page="example" hidden>
         <div class="tut-example-toolbar">
-          <strong>挑選範例：</strong>
+          <strong>挑選小遊戲：</strong>
           <select id="tut-eg-select" style="padding: 4px 8px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px;">
             ${egOptions}
           </select>
@@ -1705,7 +2306,7 @@ function openTutorial() {
         </div>
         <p class="tut-tip" id="tut-eg-desc">${TUTORIAL_EXAMPLES[0].desc}</p>
         <pre class="tut-code" id="tut-eg-code">${escapeHtml(TUTORIAL_EXAMPLES[0].code)}</pre>
-        <button class="tut-copy">📋 複製到編輯器</button>
+        <button class="tut-eg-copy tut-copy">📋 複製遊戲程式碼到編輯器</button>
       </div>
       <div class="tut-page" data-page="upgrade" hidden>
         <h4>🚀 GameBook v1.5 語法優化升級指南</h4>
@@ -1806,21 +2407,53 @@ function openTutorial() {
     })
   })
 
-  // 範例切換邏輯
-  const sel = overlay.querySelector('#tut-eg-select')
-  const descEl = overlay.querySelector('#tut-eg-desc')
-  const codeEl = overlay.querySelector('#tut-eg-code')
+  // 漸進教學課程切換邏輯
+  const lessonSel = overlay.querySelector('#tut-lesson-select')
+  const lessonDescEl = overlay.querySelector('#tut-lesson-desc')
+  const lessonCodeEl = overlay.querySelector('#tut-lesson-code')
+  let lessonLanguage = 'zh'
+  const renderLesson = () => {
+    const l = TUTORIAL_LESSONS[lessonSel.value]
+    lessonDescEl.textContent = lessonLanguage === 'en' ? l.descEn : l.desc
+    lessonCodeEl.textContent = lessonLanguage === 'en' ? l.codeEn : l.code
+    ;[...lessonSel.options].forEach((option, index) => {
+      const item = TUTORIAL_LESSONS[index]
+      option.textContent = lessonLanguage === 'en' ? item.titleEn : item.title
+    })
+  }
+  lessonSel.addEventListener('change', () => {
+    renderLesson()
+  })
+  overlay.querySelectorAll('[data-lesson-language]').forEach((button) => {
+    button.addEventListener('click', () => {
+      lessonLanguage = button.dataset.lessonLanguage
+      overlay.querySelectorAll('[data-lesson-language]').forEach((item) => item.classList.toggle('active', item === button))
+      renderLesson()
+    })
+  })
+  overlay.querySelector('.tut-lesson-copy').addEventListener('click', () => {
+    const l = TUTORIAL_LESSONS[lessonSel.value]
+    const code = lessonLanguage === 'en' ? l.codeEn : l.code
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: code } })
+    showMessage('📋 課程範例已貼進編輯器，按 ▶ 執行！')
+    overlay.remove()
+  })
+
+  // 範例遊戲切換邏輯
+  const egSel = overlay.querySelector('#tut-eg-select')
+  const egDescEl = overlay.querySelector('#tut-eg-desc')
+  const egCodeEl = overlay.querySelector('#tut-eg-code')
   let exampleLanguage = 'zh'
   const renderExample = () => {
-    const eg = TUTORIAL_EXAMPLES[sel.value]
-    descEl.textContent = exampleLanguage === 'en' ? eg.descEn : eg.desc
-    codeEl.textContent = exampleLanguage === 'en' ? eg.codeEn : eg.code
-    ;[...sel.options].forEach((option, index) => {
+    const eg = TUTORIAL_EXAMPLES[egSel.value]
+    egDescEl.textContent = exampleLanguage === 'en' ? eg.descEn : eg.desc
+    egCodeEl.textContent = exampleLanguage === 'en' ? eg.codeEn : eg.code
+    ;[...egSel.options].forEach((option, index) => {
       const item = TUTORIAL_EXAMPLES[index]
       option.textContent = exampleLanguage === 'en' ? item.nameEn : item.name
     })
   }
-  sel.addEventListener('change', () => {
+  egSel.addEventListener('change', () => {
     renderExample()
   })
   overlay.querySelectorAll('[data-example-language]').forEach((button) => {
@@ -1830,12 +2463,11 @@ function openTutorial() {
       renderExample()
     })
   })
-
-  overlay.querySelector('.tut-copy').addEventListener('click', () => {
-    const eg = TUTORIAL_EXAMPLES[sel.value]
+  overlay.querySelector('.tut-eg-copy').addEventListener('click', () => {
+    const eg = TUTORIAL_EXAMPLES[egSel.value]
     const exampleCode = exampleLanguage === 'en' ? eg.codeEn : eg.code
     editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: exampleCode } })
-    showMessage('📋 範例已貼進編輯器，按 ▶ 執行！')
+    showMessage('📋 小遊戲已貼進編輯器，按 ▶ 執行！')
     overlay.remove()
   })
 
