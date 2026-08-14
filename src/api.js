@@ -208,6 +208,14 @@ export function createGameApi(world, pressedKeys) {
       }
     },
 
+    set_score(value) { world.setScore(value) },
+    add_score(points) { world.addScore(points) },
+    get_score() { return world.getScore() },
+    set_lives(count) { world.setLives(count) },
+    lose_life(count) { world.loseLife(count) },
+    get_lives() { return world.getLives() },
+    start_timer(seconds) { world.startTimer(seconds) },
+    game_over(message, success) { world.setGameOver(message, success) },
   }
 }
 
@@ -370,4 +378,37 @@ countdown = 倒數
 time_up = 時間到
 time_left = 剩餘時間
 wait = 等待
+
+def 設定分數(數值):
+    __gb.set_score(數值)
+
+def 加分(點數=1):
+    __gb.add_score(點數)
+
+def 目前分數():
+    return __gb.get_score()
+
+def 設定生命(數量):
+    __gb.set_lives(數量)
+
+def 扣生命(數量=1):
+    __gb.lose_life(數量)
+
+def 目前生命():
+    return __gb.get_lives()
+
+def 開始倒數(秒數):
+    __gb.start_timer(秒數)
+
+def 遊戲結束(訊息="遊戲結束！", 成功=True):
+    __gb.game_over(訊息, 成功)
+
+set_score = 設定分數
+add_score = 加分
+get_score = 目前分數
+set_lives = 設定生命
+lose_life = 扣生命
+get_lives = 目前生命
+start_timer = 開始倒數
+game_over = 遊戲結束
 `

@@ -208,6 +208,7 @@ window.render_game_to_text = () => JSON.stringify({
     color: item.tintColor || '原色',
   })),
   movement: world.movementState(),
+  hud: world.hudState(),
 })
 window.advanceTime = (milliseconds = 1000 / 60) => {
   world.updateMovementQueue(Number(milliseconds) / 1000)
@@ -216,6 +217,7 @@ window.advanceTime = (milliseconds = 1000 / 60) => {
   world.updateBoundaries()
   world.updateCollisionDeleteRules()
   world.updateSpeech(Number(milliseconds) / 1000)
+  world.updateHud(Number(milliseconds) / 1000)
   world.render()
   if (sceneController.active) world.renderSelection(sceneController.selected)
 }
@@ -286,6 +288,11 @@ btnRun.addEventListener('click', async () => {
     sceneController.refresh()
   }
 })
+
+world.onRestart = () => {
+  stopGame()
+  btnRun.click()
+}
 
 // 停止遊戲：回到「還沒執行」的狀態（執行/停止 兩態切換）
 function stopGame() {
@@ -463,9 +470,10 @@ function startLoop() {
         world.updateBoundaries()
         world.updateCollisionDeleteRules()
         world.updateSpeech(elapsed / 1000)
-        // 呼叫 Python 的 更新()（沒定義就略過）
+        world.updateHud(elapsed / 1000)
+        // 呼叫 Python 的 更新()（沒定義就略過；遊戲結束則不繼續呼叫）
         const updateName = pyodide.runPython(`'更新' if '更新' in globals() else ('update' if 'update' in globals() else '')`)
-        if (updateName && !world.hasPendingMovement()) {
+        if (updateName && !world.hasPendingMovement() && !world.isGameOver()) {
           await pyodide.runPythonAsync(`${updateName}()`)
         }
         world.render()
@@ -1433,6 +1441,10 @@ const TUTORIAL_COMMANDS = [
   ['往右 / 往左 / 往上 / 往下', 'move_right / move_left / move_up / move_down', '讓角色移動', '貓.往右(5)', 'cat.move_right(5)'],
   ['跳(高度)', 'jump(height)', '讓角色跳躍', '貓.跳(80)', 'cat.jump(80)'],
   ['說("你好！", 秒數=2) / 停止說話()', 'say("Hello!", seconds=2) / stop_saying()', '讓角色頭頂顯示對話氣泡，可設定秒數', '貓.說("抓到金幣了！", 秒數=2)', 'cat.say("Got coin!", seconds=2)'],
+  ['設定分數(0) / 加分(1) / 目前分數()', 'set_score(0) / add_score(1) / get_score()', '設定、增加或取得遊戲分數，自動顯示在畫布', '加分(10)', 'add_score(10)'],
+  ['設定生命(3) / 扣生命(1) / 目前生命()', 'set_lives(3) / lose_life(1) / get_lives()', '設定、扣除或取得生命，歸零時自動結束', '扣生命(1)', 'lose_life(1)'],
+  ['開始倒數(30)', 'start_timer(30)', '啟動遊戲全域倒數秒數，歸零時結束', '開始倒數(60)', 'start_timer(60)'],
+  ['遊戲結束("過關！", 成功=True)', 'game_over("You win!", success=True)', '結束遊戲並顯示結算卡片與重新開始按鈕', '遊戲結束("獲得勝利！")', 'game_over("Victory!")'],
   ['碰到(其他)', 'collides(other)', '檢查角色碰撞，固定回傳 True／False', '貓.碰到(金幣)', 'cat.collides(coin)'],
   ['碰到哪一個("名字")', 'collided_with("name")', '取得第一個碰到的同名角色', '目標 = 貓.碰到哪一個("金幣")', 'target = cat.collided_with("coin")'],
   ['碰到就刪除(其他)', 'delete_on_collision(other)', '持續檢查碰撞並自動刪除目標，不需要 def 更新()', '貓.碰到就刪除(金幣)', 'cat.delete_on_collision(coin)'],

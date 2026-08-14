@@ -68,6 +68,13 @@ export class GameWorld {
     this.movementQueue = []
     this.activeMovement = null
     this.collisionDeleteRules = []
+    this.hud = {
+      score: null,
+      lives: null,
+      timer: null,
+      gameOver: null,
+    }
+    this.restartButtonBounds = null
   }
 
   setBackgroundColor(color) {
@@ -465,6 +472,109 @@ export class GameWorld {
     if (changed) this.render()
   }
 
+  setScore(value) {
+    const val = Number(value)
+    if (!Number.isFinite(val)) {
+      throw new Error('設定分數() 的數值必須是整數，例如：設定分數(0)')
+    }
+    this.hud.score = Math.trunc(val)
+    this.render()
+  }
+
+  addScore(points = 1) {
+    const val = Number(points)
+    if (!Number.isFinite(val)) {
+      throw new Error('加分() 的數值必須是整數，例如：加分(1)')
+    }
+    if (this.hud.score == null) this.hud.score = 0
+    this.hud.score += Math.trunc(val)
+    this.render()
+  }
+
+  getScore() {
+    return this.hud.score ?? 0
+  }
+
+  setLives(count) {
+    const val = Number(count)
+    if (!Number.isFinite(val) || val < 0) {
+      throw new Error('設定生命() 的數量必須是 0 或正整數，例如：設定生命(3)')
+    }
+    this.hud.lives = Math.trunc(val)
+    this.render()
+    if (this.hud.lives <= 0) {
+      this.setGameOver('遊戲結束！', false)
+    }
+  }
+
+  loseLife(count = 1) {
+    const val = Number(count)
+    if (!Number.isFinite(val) || val < 0) {
+      throw new Error('扣生命() 的數量必須是 0 或正整數，例如：扣生命(1)')
+    }
+    if (this.hud.lives == null) this.hud.lives = 3
+    this.hud.lives = Math.max(0, this.hud.lives - Math.trunc(val))
+    this.render()
+    if (this.hud.lives <= 0) {
+      this.setGameOver('遊戲結束！', false)
+    }
+  }
+
+  getLives() {
+    return this.hud.lives ?? 0
+  }
+
+  startTimer(seconds) {
+    const val = Number(seconds)
+    if (!Number.isFinite(val) || val <= 0) {
+      throw new Error('開始倒數() 的秒數必須大於 0，例如：開始倒數(30)')
+    }
+    this.hud.timer = val
+    this.render()
+  }
+
+  setGameOver(message = '遊戲結束！', success = true) {
+    this.hud.gameOver = {
+      message: String(message ?? (success ? '過關！' : '遊戲結束！')),
+      success: Boolean(success),
+    }
+    this.clearMovementQueue()
+    for (const sprite of this.sprites) {
+      sprite.velocityX = 0
+      sprite.velocityY = 0
+      sprite.controlVelocityX = 0
+      sprite.controlVelocityY = 0
+    }
+    this.render()
+  }
+
+  isGameOver() {
+    return Boolean(this.hud.gameOver)
+  }
+
+  updateHud(seconds) {
+    if (this.hud.gameOver) return
+    const dt = Math.max(0, Number(seconds) || 0)
+    if (!dt) return
+    if (this.hud.timer != null && this.hud.timer > 0) {
+      this.hud.timer = Math.max(0, this.hud.timer - dt)
+      if (this.hud.timer === 0) {
+        this.setGameOver('時間到！', false)
+      } else {
+        this.render()
+      }
+    }
+  }
+
+  hudState() {
+    return {
+      score: this.hud.score,
+      lives: this.hud.lives,
+      timer: this.hud.timer != null ? Math.ceil(this.hud.timer) : null,
+      gameOver: this.hud.gameOver ? { ...this.hud.gameOver } : null,
+    }
+  }
+
   getSprite(name) {
     // 回傳第一個找到的同名角色（向下相容舊 API 或供參考）
     for (const s of this.sprites) {
@@ -622,6 +732,16 @@ export class GameWorld {
   }
 
   clickAt(x, y) {
+    if (this.hud.gameOver && this.restartButtonBounds) {
+      const b = this.restartButtonBounds
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+        if (typeof this.onRestart === 'function') {
+          this.onRestart()
+          return { type: 'restart' }
+        }
+      }
+      return null
+    }
     const target = this.hitTestAt(x, y)
     if (!target) return null
     target.clickPending = true
@@ -702,6 +822,8 @@ export class GameWorld {
       ctx.font = `${t.size || 24}px "Microsoft JhengHei", sans-serif`
       ctx.fillText(t.text, t.x, t.y)
     }
+    // 遊戲狀態 HUD（分數、倒數、生命、遊戲結束）
+    this.drawHud(ctx, canvas)
   }
 
   roundedRectPath(ctx, x, y, width, height, radius) {
@@ -796,6 +918,126 @@ export class GameWorld {
     ctx.fillText(text, bubbleX + bubbleW / 2, bubbleY + bubbleH / 2 + 1)
 
     ctx.restore()
+  }
+
+  drawHud(ctx, canvas) {
+    if (!ctx || !canvas) return
+    const { score, lives, timer, gameOver } = this.hud
+    ctx.save()
+
+    // 1. 分數（左上角）
+    if (score != null) {
+      const scoreText = `🏆 分數: ${score}`
+      ctx.font = 'bold 15px "Microsoft JhengHei", sans-serif'
+      const w = ctx.measureText(scoreText).width + 20
+      const h = 32
+      this.roundedRectPath(ctx, 16, 12, w, h, 8)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+      ctx.fill()
+      ctx.strokeStyle = '#e0e0e0'
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+
+      ctx.fillStyle = '#2e7d32'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(scoreText, 26, 12 + h / 2)
+    }
+
+    // 2. 倒數計時（正上方）
+    if (timer != null) {
+      const secondsLeft = Math.ceil(timer)
+      const timerText = `⏱️ ${secondsLeft} 秒`
+      ctx.font = 'bold 15px "Microsoft JhengHei", sans-serif'
+      const w = ctx.measureText(timerText).width + 20
+      const h = 32
+      const x = canvas.width / 2 - w / 2
+      this.roundedRectPath(ctx, x, 12, w, h, 8)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+      ctx.fill()
+      ctx.strokeStyle = secondsLeft <= 5 ? '#ef5350' : '#e0e0e0'
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+
+      ctx.fillStyle = secondsLeft <= 5 ? '#c62828' : '#e65100'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(timerText, canvas.width / 2, 12 + h / 2)
+    }
+
+    // 3. 生命（右上角）
+    if (lives != null) {
+      const livesText = `❤️ × ${lives}`
+      ctx.font = 'bold 15px "Microsoft JhengHei", sans-serif'
+      const w = ctx.measureText(livesText).width + 20
+      const h = 32
+      const x = canvas.width - w - 16
+      this.roundedRectPath(ctx, x, 12, w, h, 8)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+      ctx.fill()
+      ctx.strokeStyle = '#e0e0e0'
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+
+      ctx.fillStyle = '#c2185b'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(livesText, x + w / 2, 12 + h / 2)
+    }
+
+    // 4. 遊戲結束畫面
+    if (gameOver) {
+      this.drawGameOverModal(ctx, canvas, gameOver)
+    }
+    ctx.restore()
+  }
+
+  drawGameOverModal(ctx, canvas, gameOver) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+    const cardW = 340
+    const cardH = this.hud.score != null ? 210 : 180
+    const cardX = canvas.width / 2 - cardW / 2
+    const cardY = canvas.height / 2 - cardH / 2
+
+    this.roundedRectPath(ctx, cardX, cardY, cardW, cardH, 16)
+    ctx.fillStyle = '#ffffff'
+    ctx.fill()
+    ctx.strokeStyle = gameOver.success ? '#43a047' : '#e53935'
+    ctx.lineWidth = 3.5
+    ctx.stroke()
+
+    const icon = gameOver.success ? '🎉' : '💥'
+    ctx.fillStyle = gameOver.success ? '#2e7d32' : '#c62828'
+    ctx.font = 'bold 24px "Microsoft JhengHei", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(`${icon} ${gameOver.message}`, canvas.width / 2, cardY + 45)
+
+    let btnY = cardY + 110
+    if (this.hud.score != null) {
+      ctx.fillStyle = '#555555'
+      ctx.font = '16px "Microsoft JhengHei", sans-serif'
+      ctx.fillText(`最終分數：${this.hud.score}`, canvas.width / 2, cardY + 85)
+      btnY = cardY + 140
+    }
+
+    const btnW = 160
+    const btnH = 42
+    const btnX = canvas.width / 2 - btnW / 2
+    this.restartButtonBounds = { x: btnX, y: btnY, w: btnW, h: btnH }
+
+    this.roundedRectPath(ctx, btnX, btnY, btnW, btnH, 21)
+    ctx.fillStyle = '#ff9800'
+    ctx.fill()
+    ctx.strokeStyle = '#f57c00'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 16px "Microsoft JhengHei", sans-serif'
+    ctx.fillText('🔄 重新開始', canvas.width / 2, btnY + btnH / 2 + 1)
   }
 
   drawBuiltInButton(item) {
