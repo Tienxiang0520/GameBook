@@ -600,6 +600,15 @@ html, body, #app {
   overflow-wrap: anywhere;
 }
 
+.tut-category-row th {
+  background: #f1f8e9;
+  color: #2e7d32;
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-top: 2px solid #c8e6c9;
+}
+
 @media (max-width: 720px) {
   .tut-modal {
     width: 96%;
