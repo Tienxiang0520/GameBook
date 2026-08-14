@@ -1421,6 +1421,7 @@ const TUTORIAL_COMMANDS = [
   ['留在畫面內()', 'stay_on_screen()', '阻止角色離開遊戲畫面', '貓.留在畫面內()', 'cat.stay_on_screen()'],
   ['碰到邊緣就反彈()', 'bounce_on_edge()', '移動或鍵盤控制碰到邊緣時反向', '球.碰到邊緣就反彈()', 'ball.bounce_on_edge()'],
   ['等待(0.5)', 'wait(0.5)', '在單次移動佇列中原地等待指定秒數', '貓.往右(100)\n等待(0.5)\n貓.往下(100)', 'cat.move_right(100)\nwait(0.5)\ncat.move_down(100)'],
+  ['隨機數(1, 10)', 'random_number(1, 10)', '產生指定範圍內的整數隨機數（包含頭尾）', 'x = 隨機數(50, 550)', 'x = random_number(50, 550)'],
   ['每隔(2, "提示")', 'every(2, "hint")', '每隔幾秒成立一次', 'if 每隔(2): 音效("點擊")', 'if every(2): sound("點擊")'],
   ['倒數("開始", 3)', 'countdown("start", 3)', '啟動有名字的倒數', '倒數("關卡", 30)', 'countdown("level", 30)'],
   ['時間到("開始")', 'time_up("start")', '倒數結束時只成立一次', 'if 時間到("開始"): 文字("出發！")', 'if time_up("start"): text("Go!")'],

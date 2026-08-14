@@ -215,6 +215,19 @@ export function createGameApi(world, pressedKeys) {
 export const PYTHON_BOOTSTRAP = `
 import inspect as _gb_inspect
 import math as _gb_math
+import random as _gb_random
+
+def 隨機數(最小值, 最大值):
+    try:
+        _min = float(最小值)
+        _max = float(最大值)
+    except (TypeError, ValueError):
+        raise ValueError("隨機數() 的範圍必須是數字，例如：隨機數(1, 10)")
+    if not _gb_math.isfinite(_min) or not _gb_math.isfinite(_max):
+        raise ValueError("隨機數() 的範圍必須是有效數字，例如：隨機數(1, 10)")
+    if _min > _max:
+        _min, _max = _max, _min
+    return _gb_random.randint(int(_min), int(_max))
 
 def 背景(名字):
     __gb.set_background(名字)
@@ -335,6 +348,18 @@ def list_box(options="Cat / Dog / Rabbit", x=None, y=None, width=None, height=No
 
 def toast(text="You win!", x=None, y=None, width=None, height=None):
     return __gb.add_ui("toast", text, x, y, width, height)
+
+def random_number(minimum, maximum):
+    try:
+        _min = float(minimum)
+        _max = float(maximum)
+    except (TypeError, ValueError):
+        raise ValueError("random_number() ranges must be numbers, e.g. random_number(1, 10)")
+    if not _gb_math.isfinite(_min) or not _gb_math.isfinite(_max):
+        raise ValueError("random_number() ranges must be valid numbers, e.g. random_number(1, 10)")
+    if _min > _max:
+        _min, _max = _max, _min
+    return _gb_random.randint(int(_min), int(_max))
 
 key_down = 按著
 sound = 音效
