@@ -204,6 +204,32 @@ export class GameWorld {
       requestAnimationFrame(tick)
     }
 
+    sprite.說 = (內容, 秒數 = null) => {
+      let duration = 秒數
+      if (typeof 秒數 === 'object' && 秒數 !== null) {
+        if ('秒數' in 秒數) duration = 秒數.秒數
+        else if ('seconds' in 秒數) duration = 秒數.seconds
+      }
+      const text = String(內容 ?? '')
+      if (!text) {
+        sprite.speech = null
+      } else {
+        const dur = duration != null ? Number(duration) : null
+        if (dur != null && (!Number.isFinite(dur) || dur < 0)) {
+          throw new Error('說() 的秒數必須是 0 或正數，例如：貓.說("你好！", 秒數=2)')
+        }
+        sprite.speech = {
+          text,
+          remaining: dur != null && dur > 0 ? dur : null,
+        }
+      }
+      world.render()
+    }
+    sprite.停止說話 = () => {
+      sprite.speech = null
+      world.render()
+    }
+
     // 英文指令別名：教學可切換成英文，功能與中文完全相同。
     Object.assign(sprite, {
       move_right: sprite.往右, move_left: sprite.往左, move_up: sprite.往上, move_down: sprite.往下,
@@ -217,6 +243,7 @@ export class GameWorld {
       clicked: sprite.被點擊, delete: sprite.刪除,
       collides: sprite.碰到, collided_with: sprite.碰到哪一個,
       delete_on_collision: sprite.碰到就刪除, jump: sprite.跳,
+      say: sprite.說, stop_saying: sprite.停止說話,
     })
 
     this.sprites.add(sprite)
@@ -423,6 +450,21 @@ export class GameWorld {
     }
   }
 
+  updateSpeech(seconds) {
+    const dt = Math.max(0, Number(seconds) || 0)
+    if (!dt) return
+    let changed = false
+    for (const sprite of this.sprites) {
+      if (!sprite.speech || sprite.speech.remaining == null) continue
+      sprite.speech.remaining -= dt
+      if (sprite.speech.remaining <= 0) {
+        sprite.speech = null
+        changed = true
+      }
+    }
+    if (changed) this.render()
+  }
+
   getSprite(name) {
     // 回傳第一個找到的同名角色（向下相容舊 API 或供參考）
     for (const s of this.sprites) {
@@ -626,6 +668,12 @@ export class GameWorld {
         ctx.fillText(s.name, s.x + s.w / 2, s.y + s.h / 2 + 3)
       }
     }
+    // 角色對話氣泡
+    for (const s of this.sprites) {
+      if (s.visible && s.speech?.text) {
+        this.drawSpeechBubble(s)
+      }
+    }
     // 面板先畫，讓後加入或重疊的控制項保持可讀。
     for (const item of this.uiElements.filter((entry) => entry.type === 'panel')) {
       if (item.visible) this.drawPanel(item)
@@ -669,6 +717,85 @@ export class GameWorld {
     ctx.lineTo(x, y + r)
     ctx.quadraticCurveTo(x, y, x + r, y)
     ctx.closePath()
+  }
+
+  drawSpeechBubble(sprite) {
+    const { ctx, canvas } = this
+    const text = String(sprite.speech?.text ?? '')
+    if (!text) return
+    ctx.save()
+    ctx.font = 'bold 14px "Microsoft JhengHei", sans-serif'
+    const metrics = ctx.measureText(text)
+    const textWidth = metrics.width
+    const paddingX = 10
+    const paddingY = 6
+    const bubbleW = Math.max(36, textWidth + paddingX * 2)
+    const bubbleH = 26
+    const tailH = 6
+    const tailW = 8
+
+    let bubbleX = sprite.x + (sprite.w / 2) - (bubbleW / 2)
+    bubbleX = Math.max(4, Math.min(canvas.width - bubbleW - 4, bubbleX))
+
+    let bubbleY = sprite.y - bubbleH - tailH - 2
+    let isAbove = true
+    if (bubbleY < 4) {
+      bubbleY = sprite.y + sprite.h + tailH + 2
+      isAbove = false
+    }
+
+    const radius = 8
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeStyle = '#333333'
+    ctx.lineWidth = 1.5
+
+    const r = Math.min(radius, bubbleW / 2, bubbleH / 2)
+    ctx.beginPath()
+    ctx.moveTo(bubbleX + r, bubbleY)
+    ctx.lineTo(bubbleX + bubbleW - r, bubbleY)
+    ctx.quadraticCurveTo(bubbleX + bubbleW, bubbleY, bubbleX + bubbleW, bubbleY + r)
+    ctx.lineTo(bubbleX + bubbleW, bubbleY + bubbleH - r)
+    ctx.quadraticCurveTo(bubbleX + bubbleW, bubbleY + bubbleH, bubbleX + bubbleW - r, bubbleY + bubbleH)
+    ctx.lineTo(bubbleX + r, bubbleY + bubbleH)
+    ctx.quadraticCurveTo(bubbleX, bubbleY + bubbleH, bubbleX, bubbleY + bubbleH - r)
+    ctx.lineTo(bubbleX, bubbleY + r)
+    ctx.quadraticCurveTo(bubbleX, bubbleY, bubbleX + r, bubbleY)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+
+    const spriteCenterX = sprite.x + sprite.w / 2
+    const tailCenterX = Math.max(bubbleX + 8, Math.min(bubbleX + bubbleW - 8, spriteCenterX))
+    ctx.beginPath()
+    if (isAbove) {
+      ctx.moveTo(tailCenterX - tailW / 2, bubbleY + bubbleH)
+      ctx.lineTo(tailCenterX, bubbleY + bubbleH + tailH)
+      ctx.lineTo(tailCenterX + tailW / 2, bubbleY + bubbleH)
+    } else {
+      ctx.moveTo(tailCenterX - tailW / 2, bubbleY)
+      ctx.lineTo(tailCenterX, bubbleY - tailH)
+      ctx.lineTo(tailCenterX + tailW / 2, bubbleY)
+    }
+    ctx.closePath()
+    ctx.fillStyle = '#ffffff'
+    ctx.fill()
+    ctx.strokeStyle = '#333333'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+
+    ctx.fillStyle = '#ffffff'
+    if (isAbove) {
+      ctx.fillRect(tailCenterX - tailW / 2 + 1, bubbleY + bubbleH - 1, tailW - 2, 2)
+    } else {
+      ctx.fillRect(tailCenterX - tailW / 2 + 1, bubbleY - 1, tailW - 2, 2)
+    }
+
+    ctx.fillStyle = '#222222'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, bubbleX + bubbleW / 2, bubbleY + bubbleH / 2 + 1)
+
+    ctx.restore()
   }
 
   drawBuiltInButton(item) {

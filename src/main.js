@@ -197,6 +197,7 @@ window.render_game_to_text = () => JSON.stringify({
       y: (item.velocityY || 0) + (item.controlVelocityY || 0),
     },
     boundary: item.bounceOnEdge ? 'bounce' : (item.stayOnScreen ? 'stay' : null),
+    speech: item.speech?.text || null,
   })),
   texts: world.texts.filter((item) => item.visible).map((item) => ({
     text: item.text, x: item.x, y: item.y, size: item.size, color: item.color,
@@ -214,6 +215,7 @@ window.advanceTime = (milliseconds = 1000 / 60) => {
   world.updatePlayerControls(pressedKeys, Number(milliseconds) / 1000)
   world.updateBoundaries()
   world.updateCollisionDeleteRules()
+  world.updateSpeech(Number(milliseconds) / 1000)
   world.render()
   if (sceneController.active) world.renderSelection(sceneController.selected)
 }
@@ -460,6 +462,7 @@ function startLoop() {
         world.updatePlayerControls(pressedKeys, elapsed / 1000)
         world.updateBoundaries()
         world.updateCollisionDeleteRules()
+        world.updateSpeech(elapsed / 1000)
         // 呼叫 Python 的 更新()（沒定義就略過）
         const updateName = pyodide.runPython(`'更新' if '更新' in globals() else ('update' if 'update' in globals() else '')`)
         if (updateName && !world.hasPendingMovement()) {
@@ -1429,6 +1432,7 @@ const TUTORIAL_COMMANDS = [
   ['def 更新():', 'def update():', '進階：遊戲引擎每一幀呼叫的更新生命週期', 'def 更新():\n    貓.往右(1)', 'def update():\n    cat.move_right(1)'],
   ['往右 / 往左 / 往上 / 往下', 'move_right / move_left / move_up / move_down', '讓角色移動', '貓.往右(5)', 'cat.move_right(5)'],
   ['跳(高度)', 'jump(height)', '讓角色跳躍', '貓.跳(80)', 'cat.jump(80)'],
+  ['說("你好！", 秒數=2) / 停止說話()', 'say("Hello!", seconds=2) / stop_saying()', '讓角色頭頂顯示對話氣泡，可設定秒數', '貓.說("抓到金幣了！", 秒數=2)', 'cat.say("Got coin!", seconds=2)'],
   ['碰到(其他)', 'collides(other)', '檢查角色碰撞，固定回傳 True／False', '貓.碰到(金幣)', 'cat.collides(coin)'],
   ['碰到哪一個("名字")', 'collided_with("name")', '取得第一個碰到的同名角色', '目標 = 貓.碰到哪一個("金幣")', 'target = cat.collided_with("coin")'],
   ['碰到就刪除(其他)', 'delete_on_collision(other)', '持續檢查碰撞並自動刪除目標，不需要 def 更新()', '貓.碰到就刪除(金幣)', 'cat.delete_on_collision(coin)'],
