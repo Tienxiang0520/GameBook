@@ -69,3 +69,61 @@ test('stay-on-screen clamps a one-shot movement target before playback', () => {
   assert.equal(cat.x, 608)
   assert.equal(world.hasPendingMovement(), false)
 })
+
+test('wait holds the global queue between two movements', () => {
+  const world = createWorld()
+  const cat = world.addSprite('貓', null, 0, 0, 32)
+  cat.往右(10, 100)
+  world.queueWait(0.2)
+  cat.往下(10, 100)
+
+  world.updateMovementQueue(0.1)
+  assert.equal(cat.x, 10)
+  assert.equal(cat.y, 0)
+
+  world.updateMovementQueue(0.1)
+  assert.equal(world.movementState().active, 'wait')
+  assert.equal(cat.y, 0)
+
+  world.updateMovementQueue(0.1)
+  assert.equal(world.movementState().active, null)
+  assert.equal(cat.y, 0)
+
+  world.updateMovementQueue(0.1)
+  assert.equal(cat.y, 10)
+  assert.equal(world.hasPendingMovement(), false)
+})
+
+test('global wait freezes controls and autonomous movement', () => {
+  const world = createWorld()
+  const cat = world.addSprite('貓', null, 0, 0, 32)
+  cat.使用方向鍵(100)
+  cat.持續往下(50)
+  world.queueWait(1)
+  world.updateMovementQueue(0.1)
+
+  world.updatePlayerControls(new Set(['ArrowRight']), 0.1)
+  world.updateAutonomousMovement(0.1)
+  assert.equal(cat.x, 0)
+  assert.equal(cat.y, 0)
+})
+
+test('zero wait is skipped and invalid waits are rejected', () => {
+  const world = createWorld()
+
+  world.queueWait(0)
+  assert.equal(world.hasPendingMovement(), false)
+  assert.throws(() => world.queueWait(-1), /等待\(\) 的秒數必須是 0 或正數/)
+  assert.throws(() => world.queueWait('不是數字'), /等待\(\) 的秒數必須是 0 或正數/)
+})
+
+test('clearing the queue cancels an active wait', () => {
+  const world = createWorld()
+  world.queueWait(1)
+  world.updateMovementQueue(0.1)
+  assert.equal(world.movementState().active, 'wait')
+
+  world.clearMovementQueue()
+  assert.equal(world.hasPendingMovement(), false)
+  assert.equal(world.movementState().waitRemaining, 0)
+})

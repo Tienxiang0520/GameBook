@@ -370,6 +370,7 @@ import traceback as _gb_traceback
 
 function translateError(err) {
   const msg = errorText(err)
+  if (/等待\(\) 的秒數必須是 0 或正數/.test(msg)) return '等待() 的秒數必須是 0 或正數，例如：等待(0.5)'
   if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
   if (/AttributeError:[\s\S]*(內容|數值|選擇)/.test(msg)) return 'v1.5 已拆分 UI 讀寫語法：使用 .取得內容()／.設定內容()、.取得數值()／.設定數值() 或 .取得選項()'
   if (/AttributeError:[\s\S]*已勾選/.test(msg)) return '中文勾選狀態語法已改成 .是否勾選()，例如：if 音效開關.是否勾選():'
@@ -1419,6 +1420,7 @@ const TUTORIAL_COMMANDS = [
   ['停止移動()', 'stop_moving()', '停止角色的自主持續移動', '雲.停止移動()', 'cloud.stop_moving()'],
   ['留在畫面內()', 'stay_on_screen()', '阻止角色離開遊戲畫面', '貓.留在畫面內()', 'cat.stay_on_screen()'],
   ['碰到邊緣就反彈()', 'bounce_on_edge()', '移動或鍵盤控制碰到邊緣時反向', '球.碰到邊緣就反彈()', 'ball.bounce_on_edge()'],
+  ['等待(0.5)', 'wait(0.5)', '在單次移動佇列中原地等待指定秒數', '貓.往右(100)\n等待(0.5)\n貓.往下(100)', 'cat.move_right(100)\nwait(0.5)\ncat.move_down(100)'],
   ['每隔(2, "提示")', 'every(2, "hint")', '每隔幾秒成立一次', 'if 每隔(2): 音效("點擊")', 'if every(2): sound("點擊")'],
   ['倒數("開始", 3)', 'countdown("start", 3)', '啟動有名字的倒數', '倒數("關卡", 30)', 'countdown("level", 30)'],
   ['時間到("開始")', 'time_up("start")', '倒數結束時只成立一次', 'if 時間到("開始"): 文字("出發！")', 'if time_up("start"): text("Go!")'],

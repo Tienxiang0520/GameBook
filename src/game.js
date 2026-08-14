@@ -225,7 +225,16 @@ export class GameWorld {
 
   queueMovement(sprite, dx, dy, speed = 200) {
     if (!sprite || (!dx && !dy)) return
-    this.movementQueue.push({ sprite, dx, dy, speed: movementSpeed(speed) })
+    this.movementQueue.push({ type: 'move', sprite, dx, dy, speed: movementSpeed(speed) })
+  }
+
+  queueWait(seconds) {
+    const duration = Number(seconds)
+    if (!Number.isFinite(duration) || duration < 0) {
+      throw new Error('等待() 的秒數必須是 0 或正數，例如：等待(0.5)')
+    }
+    if (duration === 0) return
+    this.movementQueue.push({ type: 'wait', duration })
   }
 
   updateMovementQueue(seconds) {
@@ -234,6 +243,10 @@ export class GameWorld {
       if (!this.activeMovement) {
         const next = this.movementQueue.shift()
         if (!next) return
+        if (next.type === 'wait') {
+          this.activeMovement = { ...next, remaining: next.duration }
+          continue
+        }
         let targetX = next.sprite.x + next.dx
         let targetY = next.sprite.y + next.dy
         if (next.sprite.stayOnScreen) {
@@ -259,6 +272,13 @@ export class GameWorld {
       }
 
       const action = this.activeMovement
+      if (action.type === 'wait') {
+        const elapsed = Math.min(remainingTime, action.remaining)
+        action.remaining -= elapsed
+        remainingTime -= elapsed
+        if (action.remaining <= Number.EPSILON) this.activeMovement = null
+        continue
+      }
       if (!this.sprites.has(action.sprite)) {
         this.activeMovement = null
         continue
@@ -288,8 +308,9 @@ export class GameWorld {
   movementState() {
     const action = this.activeMovement
     return {
-      active: action ? action.sprite.name : null,
+      active: action ? (action.type === 'wait' ? 'wait' : action.sprite.name) : null,
       queued: this.movementQueue.length,
+      waitRemaining: action?.type === 'wait' ? action.remaining : 0,
     }
   }
 
@@ -302,11 +323,15 @@ export class GameWorld {
       || this.movementQueue.some((action) => action.sprite === sprite)
   }
 
+  isWaiting() {
+    return this.activeMovement?.type === 'wait'
+  }
+
   updateAutonomousMovement(seconds) {
     const dt = Math.max(0, Math.min(0.1, Number(seconds) || 0))
     if (!dt) return
     for (const sprite of this.sprites) {
-      if (!sprite.visible || this.hasPendingMovementFor(sprite)) continue
+      if (!sprite.visible || this.isWaiting() || this.hasPendingMovementFor(sprite)) continue
       sprite.x += (sprite.velocityX || 0) * dt
       sprite.y += (sprite.velocityY || 0) * dt
     }
@@ -343,7 +368,7 @@ export class GameWorld {
     if (!dt) return
     for (const sprite of this.sprites) {
       const speed = sprite.arrowControlSpeed || 0
-      if (!speed || !sprite.visible || this.hasPendingMovementFor(sprite)) {
+      if (!speed || !sprite.visible || this.isWaiting() || this.hasPendingMovementFor(sprite)) {
         sprite.controlVelocityX = 0
         sprite.controlVelocityY = 0
         continue

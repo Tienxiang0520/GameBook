@@ -103,6 +103,10 @@ export function createGameApi(world, pressedKeys) {
       return Math.max(0, Math.ceil((timer.deadline - now()) / 1000))
     },
 
+    wait(seconds) {
+      world.queueWait(seconds)
+    },
+
     set_background(name) {
       // 素材庫有同名圖片就用圖片，否則用內建色
       const asset = findAsset(name, 'image')
@@ -210,6 +214,7 @@ export function createGameApi(world, pressedKeys) {
 // 每次執行前注入 Python 全域的中文指令
 export const PYTHON_BOOTSTRAP = `
 import inspect as _gb_inspect
+import math as _gb_math
 
 def 背景(名字):
     __gb.set_background(名字)
@@ -280,6 +285,15 @@ def 時間到(名字):
 def 剩餘時間(名字):
     return __gb.countdown_remaining(名字)
 
+def 等待(秒數):
+    try:
+        _秒數 = float(秒數)
+    except (TypeError, ValueError):
+        raise ValueError("等待() 的秒數必須是 0 或正數，例如：等待(0.5)")
+    if not _gb_math.isfinite(_秒數) or _秒數 < 0:
+        raise ValueError("等待() 的秒數必須是 0 或正數，例如：等待(0.5)")
+    __gb.wait(_秒數)
+
 # English creation functions use English keyword parameter names.
 background = 背景
 
@@ -330,4 +344,5 @@ every = 每隔
 countdown = 倒數
 time_up = 時間到
 time_left = 剩餘時間
+wait = 等待
 `
