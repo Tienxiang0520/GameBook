@@ -455,43 +455,43 @@ def 等待(秒數):
 background = 背景
 
 def sprite(name, x=None, y=None, size=None):
-    return __gb.add_sprite(name, x, y, size)
+    return _GbSpriteWrapper(__gb.add_sprite(name, x, y, size))
 
 def text(content, x=None, y=None, size=None, color=None):
-    return __gb.add_text(content, x, y, size, color)
+    return _GbUiWrapper(__gb.add_text(content, x, y, size, color))
 
 def input_box(placeholder="Enter text", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("input", placeholder, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("input", placeholder, x, y, width, height))
 
 def button(text="Button", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("button", text, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("button", text, x, y, width, height))
 
 def image(asset="貓", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("image", asset, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("image", asset, x, y, width, height))
 
 def panel(title="Menu", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("panel", title, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("panel", title, x, y, width, height))
 
 def checkbox(text="Sound", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("checkbox", text, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("checkbox", text, x, y, width, height))
 
 def slider(text="Volume", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("slider", text, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("slider", text, x, y, width, height))
 
 def progress_bar(text="Health", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("progress", text, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("progress", text, x, y, width, height))
 
 def dialog(text="Hello!", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("dialog", text, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("dialog", text, x, y, width, height))
 
 def option_buttons(options="Easy / Normal / Hard", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("options", options, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("options", options, x, y, width, height))
 
 def list_box(options="Cat / Dog / Rabbit", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("list", options, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("list", options, x, y, width, height))
 
 def toast(text="You win!", x=None, y=None, width=None, height=None):
-    return __gb.add_ui("toast", text, x, y, width, height)
+    return _GbUiWrapper(__gb.add_ui("toast", text, x, y, width, height))
 
 def random_number(minimum, maximum):
     try:
@@ -540,13 +540,16 @@ def 遊戲結束(訊息="遊戲結束！", 成功=True):
     __gb.game_over(訊息, 成功)
 
 def 按鍵按下時(按鍵, 函式):
-    __gb.on_key_press(按鍵, 函式)
+    _cb_id = _gb_register_cb(函式)
+    __gb.on_key_press(按鍵, _cb_id)
 
 def 倒數結束時(函式):
-    __gb.on_timer_end(函式)
+    _cb_id = _gb_register_cb(函式)
+    __gb.on_timer_end(_cb_id)
 
 def 生命歸零時(函式):
-    __gb.on_zero_lives(函式)
+    _cb_id = _gb_register_cb(函式)
+    __gb.on_zero_lives(_cb_id)
 
 set_score = 設定分數
 add_score = 加分

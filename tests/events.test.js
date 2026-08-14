@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 
 import { GameWorld } from '../src/game.js'
+import { PYTHON_BOOTSTRAP } from '../src/api.js'
 
 function createWorld(width = 640, height = 480) {
   return new GameWorld({ width, height, getContext: () => ({
@@ -140,3 +142,59 @@ test('onZeroLives callback triggers when lives drop to zero', () => {
   world.loseLife(1)
   assert.equal(died, true)
 })
+
+test('python callback registration and trigger for on_timer_end and click', () => {
+  const runnerScript = `
+class MockGB:
+    def add_sprite(self, *args, **kwargs):
+        class S:
+            def 點擊時(self, cb_id): pass
+            def 碰到時(self, target, cb_id): pass
+        return S()
+    def add_ui(self, *args, **kwargs):
+        class UI:
+            def 點擊時(self, cb_id): pass
+        return UI()
+    def on_key_press(self, *args): pass
+    def on_timer_end(self, *args): pass
+    def on_zero_lives(self, *args): pass
+
+__gb = MockGB()
+
+${PYTHON_BOOTSTRAP}
+
+events_fired = []
+
+def 打到地鼠(目標):
+    events_fired.append("mole_hit")
+
+def 按鈕加分():
+    events_fired.append("btn_clicked")
+
+def 結算分數():
+    events_fired.append("timer_ended")
+
+地鼠 = 角色("貓", x=320, y=220)
+加分按鈕 = 按鈕("點我多拿 1 分", x=220, y=360)
+
+地鼠.點擊時(打到地鼠)
+加分按鈕.點擊時(按鈕加分)
+倒數結束時(結算分數)
+
+assert len(_gb_callbacks) == 3
+
+# Simulate triggers
+_gb_trigger_cb(1, 地鼠)
+_gb_trigger_cb(2)
+_gb_trigger_cb(3)
+
+assert events_fired == ["mole_hit", "btn_clicked", "timer_ended"], f"fired: {events_fired}"
+`
+  const result = spawnSync('python', ['-c', runnerScript], {
+    encoding: 'utf-8',
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    timeout: 3000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
