@@ -271,6 +271,7 @@ class _GbLoopTransformer(_gb_ast.NodeTransformer):
 
 def _gb_run_code(source_code):
     _gb_reset_loop_counter()
+    _gb_clear_callbacks()
     try:
         tree = _gb_ast.parse(source_code)
         transformer = _GbLoopTransformer()
@@ -280,6 +281,85 @@ def _gb_run_code(source_code):
         exec(code_obj, globals())
     except SyntaxError:
         exec(source_code, globals())
+
+_gb_callbacks = {}
+_gb_cb_counter = 0
+
+def _gb_register_cb(fn):
+    global _gb_cb_counter
+    if fn is None:
+        return None
+    _gb_cb_counter += 1
+    cb_id = _gb_cb_counter
+    _gb_callbacks[cb_id] = fn
+    return cb_id
+
+def _gb_trigger_cb(cb_id, *args):
+    if cb_id in _gb_callbacks:
+        fn = _gb_callbacks[cb_id]
+        if fn:
+            wrapped_args = [_GbSpriteWrapper(a) if str(type(a)).find('JsProxy') != -1 else a for a in args]
+            try:
+                sig = _gb_inspect.signature(fn)
+                if len(sig.parameters) == 0:
+                    fn()
+                else:
+                    fn(*wrapped_args)
+            except Exception as e:
+                import traceback
+                print("CALLBACK ERROR:", traceback.format_exc())
+                raise e
+
+def _gb_clear_callbacks():
+    global _gb_callbacks, _gb_cb_counter
+    _gb_callbacks.clear()
+    _gb_cb_counter = 0
+
+class _GbSpriteWrapper:
+    def __init__(self, raw):
+        self._raw = raw
+    def __getattr__(self, name):
+        return getattr(self._raw, name)
+    def __setattr__(self, name, value):
+        if name == '_raw':
+            super().__setattr__(name, value)
+        else:
+            setattr(self._raw, name, value)
+    def __eq__(self, other):
+        return self._raw == getattr(other, '_raw', other)
+    def __hash__(self):
+        return hash(self._raw)
+    def 碰到時(self, target, callback):
+        _target_raw = getattr(target, '_raw', target)
+        _cb_id = _gb_register_cb(callback)
+        self._raw.碰到時(_target_raw, _cb_id)
+    def on_collision(self, target, callback):
+        self.碰到時(target, callback)
+    def 點擊時(self, callback):
+        _cb_id = _gb_register_cb(callback)
+        self._raw.點擊時(_cb_id)
+    def on_click(self, callback):
+        self.點擊時(callback)
+
+class _GbUiWrapper:
+    def __init__(self, raw):
+        self._raw = raw
+    def __getattr__(self, name):
+        return getattr(self._raw, name)
+    def __setattr__(self, name, value):
+        if name == '_raw':
+            super().__setattr__(name, value)
+        else:
+            setattr(self._raw, name, value)
+    def __eq__(self, other):
+        return self._raw == getattr(other, '_raw', other)
+    def __hash__(self):
+        return hash(self._raw)
+    def 點擊時(self, callback):
+        _cb_id = _gb_register_cb(callback)
+        self._raw.點擊時(_cb_id)
+    def on_click(self, callback):
+        self.點擊時(callback)
 
 def 隨機數(最小值, 最大值):
     try:
@@ -297,37 +377,37 @@ def 背景(名字):
     __gb.set_background(名字)
 
 def 角色(名字, x=None, y=None, 大小=None):
-    return __gb.add_sprite(名字, x, y, 大小)
+    return _GbSpriteWrapper(__gb.add_sprite(名字, x, y, 大小))
 
 def 文字(內容, x=None, y=None, 大小=None, 顏色=None):
-    return __gb.add_text(內容, x, y, 大小, 顏色)
+    return _GbUiWrapper(__gb.add_text(內容, x, y, 大小, 顏色))
 
 def 輸入框(提示="請輸入文字", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("input", 提示, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("input", 提示, x, y, 寬度, 高度))
 
 def 按鈕(內容="按鈕", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("button", 內容, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("button", 內容, x, y, 寬度, 高度))
 
 def 圖片(素材="貓", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("image", 素材, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("image", 素材, x, y, 寬度, 高度))
 
 def 面板(標題="選單", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("panel", 標題, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("panel", 標題, x, y, 寬度, 高度))
 
 def 勾選框(內容="開啟音效", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("checkbox", 內容, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("checkbox", 內容, x, y, 寬度, 高度))
 
 def 滑桿(內容="音量", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("slider", 內容, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("slider", 內容, x, y, 寬度, 高度))
 
 def 進度條(內容="血量", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("progress", 內容, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("progress", 內容, x, y, 寬度, 高度))
 
 def 對話框(內容="你好！", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("dialog", 內容, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("dialog", 內容, x, y, 寬度, 高度))
 
 def 選項按鈕(選項="簡單 / 普通 / 困難", x=None, y=None, 寬度=None, 高度=None):
-    return __gb.add_ui("options", 選項, x, y, 寬度, 高度)
+    return _GbUiWrapper(__gb.add_ui("options", 選項, x, y, 寬度, 高度))
 
 def 清單(選項="貓 / 狗 / 兔子", x=None, y=None, 寬度=None, 高度=None):
     return __gb.add_ui("list", 選項, x, y, 寬度, 高度)

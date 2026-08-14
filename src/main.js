@@ -224,6 +224,17 @@ sceneController = new SceneController({
 })
 
 // Debug 視窗：你在瀏覽器按 F12 就能測試（例：window.__gamebook.world.addSprite('貓', null, 100, 100); window.__gamebook.world.render()）
+world.onTriggerCallback = (cbId, ...args) => {
+  try {
+    const triggerFn = pyodide?.globals?.get('_gb_trigger_cb')
+    if (triggerFn) {
+      triggerFn(cbId, ...args)
+    }
+  } catch (err) {
+    showMessage('⚠️ ' + translateError(err))
+    stopGame()
+  }
+}
 window.__gamebook = { world, editor, gameApi, exportGame, importGame, getAssetList }
 window.render_game_to_text = () => JSON.stringify({
   coordinateSystem: 'origin top-left; x right; y down; canvas 640x480',
@@ -413,17 +424,20 @@ function errorText(err) {
   const direct = [err?.message, err?.stack, err]
     .map((value) => String(value ?? '').trim())
     .find(Boolean)
-  if (direct) return direct
+  let raw = direct || ''
   try {
-    // Pyodide 官方建議從 sys.last_exc 格式化跨 Python／JavaScript 邊界的例外。
-    return String(pyodide?.runPython(`
+    const pyExc = String(pyodide?.runPython(`
 import sys as _gb_sys
 import traceback as _gb_traceback
 "".join(_gb_traceback.format_exception(_gb_sys.last_exc)) if _gb_sys.last_exc else ""
 `) || '')
-  } catch {
-    return ''
-  }
+    if (pyExc) raw = pyExc
+  } catch {}
+
+  const lines = raw.split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.includes('pyodide.setDebug') && !l.includes('For more information about the cause'))
+  return lines.join('\n')
 }
 
 function translateError(err) {
@@ -450,7 +464,8 @@ function translateError(err) {
   m = msg.match(/TypeError: '([^']+)' object is not callable/)
   if (m) return `「${m[1]}」不是可以呼叫的函式，檢查是不是少打了括號`
   if (/SyntaxError/.test(msg)) return '寫法有點不對。檢查：是不是打到全形符號（（），，）？還是少了冒號（:）？'
-  return '出錯了：' + msg.split('\n').pop()
+  const fallback = msg.split('\n').filter(Boolean).pop() || msg
+  return '出錯了：' + fallback
 }
 
 // ── 第 10 步：遊戲迴圈（def 更新() 每秒跑 fps 次）──

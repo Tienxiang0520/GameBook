@@ -678,8 +678,13 @@ export class GameWorld {
   }
 
   invokeCallback(fn, ...args) {
-    if (!fn) return
+    if (fn == null) return
     try {
+      if (typeof fn === 'number' || typeof fn === 'string') {
+        if (typeof this.onTriggerCallback === 'function') {
+          return this.onTriggerCallback(fn, ...args)
+        }
+      }
       if (typeof fn === 'function') {
         return fn(...args)
       }
