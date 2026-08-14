@@ -22,6 +22,7 @@ import {
 } from './assets.js'
 import { openPixelEditor } from './pixeleditor.js'
 import { SceneController, createUniqueVariable, parseScene, sceneInsertPosition } from './scene.js'
+import { translateError } from './errors.js'
 import './style.css'
 
 inject()
@@ -231,7 +232,7 @@ world.onTriggerCallback = (cbId, ...args) => {
       triggerFn(cbId, ...args)
     }
   } catch (err) {
-    showMessage('⚠️ ' + translateError(err))
+    showMessage('⚠️ ' + translateError(err, pyodide))
     stopGame()
   }
 }
@@ -342,7 +343,7 @@ btnRun.addEventListener('click', async () => {
     btnRun.classList.add('running')
     showMessage('✅ 執行完畢')
   } catch (err) {
-    showMessage('⚠️ ' + translateError(err))
+    showMessage('⚠️ ' + translateError(err, pyodide))
     sceneController.setActive(true)
     sceneController.refresh()
   }
@@ -417,55 +418,6 @@ function normalizeFullWidth(code) {
     i++
   }
   return out
-}
-
-// ── 第 12 步：錯誤訊息翻譯（中文、講人話、附修法）──
-function errorText(err) {
-  const direct = [err?.message, err?.stack, err]
-    .map((value) => String(value ?? '').trim())
-    .find(Boolean)
-  let raw = direct || ''
-  try {
-    const pyExc = String(pyodide?.runPython(`
-import sys as _gb_sys
-import traceback as _gb_traceback
-"".join(_gb_traceback.format_exception(_gb_sys.last_exc)) if _gb_sys.last_exc else ""
-`) || '')
-    if (pyExc) raw = pyExc
-  } catch {}
-
-  const lines = raw.split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.includes('pyodide.setDebug') && !l.includes('For more information about the cause'))
-  return lines.join('\n')
-}
-
-function translateError(err) {
-  const msg = errorText(err)
-  if (/迴圈執行次數過多|無窮迴圈/.test(msg)) return '迴圈執行次數過多（超過 100,000 次），可能陷入無窮迴圈了！請檢查 while 或 for 條件。'
-  if (/等待\(\) 的秒數必須是 0 或正數/.test(msg)) return '等待() 的秒數必須是 0 或正數，例如：等待(0.5)'
-  if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
-  if (/AttributeError:[\s\S]*(內容|數值|選擇)/.test(msg)) return 'v1.5 已拆分 UI 讀寫語法：使用 .取得內容()／.設定內容()、.取得數值()／.設定數值() 或 .取得選項()'
-  if (/AttributeError:[\s\S]*已勾選/.test(msg)) return '中文勾選狀態語法已改成 .是否勾選()，例如：if 音效開關.是否勾選():'
-  if (/AttributeError:\s*大小\s*$/m.test(msg) || /has no attribute ['"]大小['"]/.test(msg)) return '中文大小設定語法已改成 .設定大小()，例如：按鈕元件.設定大小(200, 60)'
-  if (/AttributeError:[\s\S]*selected/.test(msg)) return '英文選項讀取語法已改成 .get_selected()，例如：level = difficulty.get_selected()'
-  if (/AttributeError/.test(msg) && /(移除|消滅|銷毀|remove|destroy)/.test(msg)) return '刪除物件現在統一使用 .刪除()；英文請使用 .delete()'
-  if (/NameError: name '(刪除|移除|消滅|銷毀|delete|remove|destroy)' is not defined/.test(msg)) return '請把物件寫在前面：金幣.刪除()；英文寫成 coin.delete()'
-  let keyword = msg.match(/got an unexpected keyword argument ['"]([^'"]+)['"]/)
-  if (keyword) return `沒有「${keyword[1]}」這個命名參數！中文角色使用 x、y、大小；English sprite 使用 x、y、size`
-  let m = msg.match(/NameError: name '([^']+)' is not defined/)
-  if (m) return `找不到「${m[1]}」！檢查拼字，或先建立它（例：${m[1]} = 角色("名字")）`
-  m = msg.match(/unmatched '\)'/)
-  if (m) return '括號沒配對！每個 ( 都要有一個對應的 )'
-  if (/was never closed|unexpected EOF|unmatched '\('/.test(msg)) return '括號沒關起來！每個 ( 都要有一個對應的 )'
-  if (/IndentationError/.test(msg)) return '縮排怪怪的！if 和 def 下面的程式要往前空 4 格'
-  m = msg.match(/AttributeError: '([^']+)' object has no attribute '([^']+)'/)
-  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個、碰到就刪除；文字與 UI 可用：取得內容、設定內容、取得數值、設定數值、取得選項、是否勾選、設定勾選、設定位置、設定大小、顏色、隱藏、出現、刪除`
-  m = msg.match(/TypeError: '([^']+)' object is not callable/)
-  if (m) return `「${m[1]}」不是可以呼叫的函式，檢查是不是少打了括號`
-  if (/SyntaxError/.test(msg)) return '寫法有點不對。檢查：是不是打到全形符號（（），，）？還是少了冒號（:）？'
-  const fallback = msg.split('\n').filter(Boolean).pop() || msg
-  return '出錯了：' + fallback
 }
 
 // ── 第 10 步：遊戲迴圈（def 更新() 每秒跑 fps 次）──
@@ -546,7 +498,7 @@ function startLoop() {
         }
         world.render()
       } catch (err) {
-        showMessage('⚠️ 更新() 出錯了：' + translateError(err))
+        showMessage('⚠️ 更新() 出錯了：' + translateError(err, pyodide))
         stopGame()
       } finally {
         updating = false
@@ -1585,6 +1537,7 @@ function openTutorial() {
         <button class="tut-tab" data-tab="commands">② 指令表</button>
         <button class="tut-tab" data-tab="keys">③ 鍵盤鍵位</button>
         <button class="tut-tab" data-tab="example">④ 範例遊戲</button>
+        <button class="tut-tab" data-tab="upgrade">⑤ 升級指南</button>
       </div>
       <div class="tut-page" data-page="start">
         <h4>第一步：寫程式</h4>
@@ -1662,6 +1615,74 @@ function openTutorial() {
         <p class="tut-tip" id="tut-eg-desc">${TUTORIAL_EXAMPLES[0].desc}</p>
         <pre class="tut-code" id="tut-eg-code">${escapeHtml(TUTORIAL_EXAMPLES[0].code)}</pre>
         <button class="tut-copy">📋 複製到編輯器</button>
+      </div>
+      <div class="tut-page" data-page="upgrade" hidden>
+        <h4>🚀 GameBook v1.5 語法優化升級指南</h4>
+        <p>為了讓程式碼更直觀、更好讀，GameBook v1.5 優化了部分指令寫法。舊版（v1.4）專案請參考以下對照表更新：</p>
+        <table class="tut-table">
+          <tr><th>功能類別</th><th>v1.4 舊寫法</th><th>v1.5 新寫法</th><th>優化理由</th></tr>
+          <tr>
+            <td><b>輸入框與文字</b></td>
+            <td><code>元件.內容()</code><br><code>元件.內容("文字")</code></td>
+            <td><code>元件.取得內容()</code><br><code>元件.設定內容("文字")</code></td>
+            <td>拆分「取得」與「設定」，語意更清晰不混淆</td>
+          </tr>
+          <tr>
+            <td><b>滑桿與數值</b></td>
+            <td><code>元件.數值()</code><br><code>元件.數值(75)</code></td>
+            <td><code>元件.取得數值()</code><br><code>元件.設定數值(75)</code></td>
+            <td>拆分「取得」與「設定」讀寫方法</td>
+          </tr>
+          <tr>
+            <td><b>位置座標</b></td>
+            <td><code>物件.位置(x, y)</code></td>
+            <td><code>物件.設定位置(x, y)</code></td>
+            <td>動詞更具操作感與一致性</td>
+          </tr>
+          <tr>
+            <td><b>選單選項</b></td>
+            <td><code>元件.選擇()</code></td>
+            <td><code>元件.取得選項()</code></td>
+            <td>明確表示讀取目前選取的項目</td>
+          </tr>
+          <tr>
+            <td><b>開關勾選</b></td>
+            <td><code>元件.已勾選()</code></td>
+            <td><code>元件.是否勾選()</code></td>
+            <td>符合條件判斷句的問法（回傳 True/False）</td>
+          </tr>
+          <tr>
+            <td><b>元件大小</b></td>
+            <td><code>文字或UI.大小(...)</code></td>
+            <td><code>文字或UI.設定大小(...)</code></td>
+            <td>統一設定動詞</td>
+          </tr>
+          <tr>
+            <td><b>物件刪除</b></td>
+            <td><code>.移除()</code> / <code>.消滅()</code><br><code>刪除(金幣)</code></td>
+            <td><code>金幣.刪除()</code></td>
+            <td>統一為物件導向方法 <code>.刪除()</code></td>
+          </tr>
+          <tr>
+            <td><b>英文點擊</b></td>
+            <td><code>object.is_clicked()</code></td>
+            <td><code>object.clicked()</code></td>
+            <td>簡短直觀標準寫法</td>
+          </tr>
+          <tr>
+            <td><b>方向鍵控制</b></td>
+            <td>在 <code>def 更新():</code> 手動檢查</td>
+            <td><code>角色.使用方向鍵(速度=200)</code></td>
+            <td>一行內建流暢方向鍵移動與畫面邊界限制</td>
+          </tr>
+          <tr>
+            <td><b>碰撞事件</b></td>
+            <td>每幀 <code>if 貓.碰到(金幣):</code> 輪詢</td>
+            <td><code>貓.碰到時(金幣, 吃到金幣)</code></td>
+            <td>事件回呼，剛碰到時單次觸發，不需寫死每幀輪詢</td>
+          </tr>
+        </table>
+        <p class="tut-tip">💡 提示：如果執行舊版專案時遇到提示，編輯器會自動指出哪一行需要更新為新語法喔！</p>
       </div>
       <button class="pe-close">✖ 關閉</button>
     </div>
