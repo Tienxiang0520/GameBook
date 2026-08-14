@@ -28,7 +28,7 @@ inject()
 
 // ── 初始範例程式（孩子打開就看到的第一支程式）──────────
 const SAMPLE_CODE = `背景("草原")
-貓 = 角色("貓", 100, 100, 32)
+貓 = 角色("貓", x=100, y=100, 大小=32)
 
 貓.使用方向鍵(速度=180)
 `
@@ -373,6 +373,8 @@ function translateError(err) {
   if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
   if (/AttributeError/.test(msg) && /(移除|消滅|銷毀|remove|destroy)/.test(msg)) return '刪除物件現在統一使用 .刪除()；英文請使用 .delete()'
   if (/NameError: name '(刪除|移除|消滅|銷毀|delete|remove|destroy)' is not defined/.test(msg)) return '請把物件寫在前面：金幣.刪除()；英文寫成 coin.delete()'
+  let keyword = msg.match(/got an unexpected keyword argument ['"]([^'"]+)['"]/)
+  if (keyword) return `沒有「${keyword[1]}」這個命名參數！中文角色使用 x、y、大小；English sprite 使用 x、y、size`
   let m = msg.match(/NameError: name '([^']+)' is not defined/)
   if (m) return `找不到「${m[1]}」！檢查拼字，或先建立它（例：${m[1]} = 角色("名字")）`
   m = msg.match(/unmatched '\)'/)
@@ -635,7 +637,7 @@ function addSpriteFromAsset(name) {
   const count = parseScene(code).sprites.length
   const x = 80 + (count * 44) % 440
   const y = 80 + (Math.floor(count / 10) * 52) % 300
-  insertSceneLine(`${variable} = 角色(${JSON.stringify(name)}, ${x}, ${y}, 32)`)
+  insertSceneLine(`${variable} = 角色(${JSON.stringify(name)}, x=${x}, y=${y}, 大小=32)`)
   showMessage(`🐱 已把「${name}」放進場景，可以直接拖曳它`)
 }
 
@@ -648,7 +650,7 @@ function addUiFromPanel(type) {
   const y = 100 + (index * 46) % 260
   if (type === 'text') {
     const variable = createUniqueVariable(code, '文字標籤')
-    insertSceneLine(`${variable} = 文字(${JSON.stringify(label || '文字')}, ${x + 80}, ${y + 28}, 24, "#333333")`)
+    insertSceneLine(`${variable} = 文字(${JSON.stringify(label || '文字')}, x=${x + 80}, y=${y + 28}, 大小=24, 顏色="#333333")`)
     showMessage(`🔤 已加入文字「${label || '文字'}」，可以在 Scene 拖曳或縮放`)
     return
   }
@@ -669,7 +671,7 @@ function addUiFromPanel(type) {
   if (!config) return
   const variable = createUniqueVariable(code, config.base)
   const content = label || config.label
-  insertSceneLine(`${variable} = ${config.command}(${JSON.stringify(content)}, ${x}, ${y}, ${config.width}, ${config.height})`)
+  insertSceneLine(`${variable} = ${config.command}(${JSON.stringify(content)}, x=${x}, y=${y}, 寬度=${config.width}, 高度=${config.height})`)
   showMessage(`${config.icon} 已加入${config.command}「${content}」`)
 }
 
@@ -1391,19 +1393,19 @@ def update():
 // 指令表：中文與英文都是可直接執行的正式寫法。
 const TUTORIAL_COMMANDS = [
   ['背景("草原")', 'background("草原")', '換背景圖片或顏色', '背景("海洋")', 'background("海洋")'],
-  ['角色("貓", 100, 100, 32)', 'sprite("貓", 100, 100, 32)', '放一個角色；數字是 x、y、大小', '貓 = 角色("貓", 100, 100, 32)', 'cat = sprite("貓", 100, 100, 32)'],
-  ['文字("你好！", 320, 60, 24, "紅色")', 'text("Hello!", 320, 60, 24, "red")', '顯示文字，可指定位置、大小與顏色', '標題 = 文字("過關！")', 'title = text("You win!")'],
-  ['輸入框("請輸入名字", 220, 180, 220, 46)', 'input_box("Your name", 220, 180, 220, 46)', '加入輸入框', '名字框 = 輸入框("你的名字")', 'name_box = input_box("Your name")'],
-  ['按鈕("開始", 250, 250, 180, 56)', 'button("Start", 250, 250, 180, 56)', '加入可點擊按鈕', '開始鈕 = 按鈕("開始")', 'start = button("Start")'],
-  ['圖片("貓", 20, 20, 96, 96)', 'image("貓", 20, 20, 96, 96)', '顯示素材庫圖片', '標誌 = 圖片("星星")', 'logo = image("星星")'],
-  ['面板("遊戲設定", 120, 20, 400, 300)', 'panel("Settings", 120, 20, 400, 300)', '加入整理 UI 的底板', '設定板 = 面板("設定")', 'settings = panel("Settings")'],
-  ['勾選框("開啟音效", 150, 80, 180, 42)', 'checkbox("Sound", 150, 80, 180, 42)', '加入可勾選開關', '音效選項 = 勾選框("音效")', 'sound_option = checkbox("Sound")'],
-  ['滑桿("音量", 150, 130, 220, 52)', 'slider("Volume", 150, 130, 220, 52)', '加入 0 到 100 的滑桿', '音量 = 滑桿("音量")', 'volume = slider("Volume")'],
-  ['進度條("血量", 150, 190, 220, 42)', 'progress_bar("Health", 150, 190, 220, 42)', '顯示血量、經驗或時間', '血量條 = 進度條("血量")', 'health = progress_bar("Health")'],
-  ['對話框("你好！", 160, 240, 280, 100)', 'dialog("Hello!", 160, 240, 280, 100)', '加入故事對話框', '對話 = 對話框("歡迎！")', 'message = dialog("Welcome!")'],
-  ['選項按鈕("簡單 / 普通 / 困難", 130, 350, 360, 52)', 'option_buttons("Easy / Normal / Hard", 130, 350, 360, 52)', '加入一排選項按鈕', '難度 = 選項按鈕("簡單 / 困難")', 'difficulty = option_buttons("Easy / Hard")'],
-  ['清單("貓 / 狗 / 兔子", 150, 410, 220, 48)', 'list_box("Cat / Dog / Rabbit", 150, 410, 220, 48)', '加入輪流選擇的清單', '角色清單 = 清單("貓 / 狗")', 'characters = list_box("Cat / Dog")'],
-  ['提示框("過關！", 330, 30, 240, 56)', 'toast("You win!", 330, 30, 240, 56)', '顯示重要提示', '提示 = 提示框("獲得金幣！")', 'notice = toast("Coin!")'],
+  ['角色("貓", x=100, y=100, 大小=32)', 'sprite("貓", x=100, y=100, size=32)', '放一個角色；命名參數說明每個數字的用途', '貓 = 角色("貓", x=100, y=100, 大小=32)', 'cat = sprite("貓", x=100, y=100, size=32)'],
+  ['文字("你好！", x=320, y=60, 大小=24, 顏色="紅色")', 'text("Hello!", x=320, y=60, size=24, color="red")', '顯示文字，可指定位置、大小與顏色', '標題 = 文字("過關！")', 'title = text("You win!")'],
+  ['輸入框("名字", x=220, y=180, 寬度=220, 高度=46)', 'input_box("Name", x=220, y=180, width=220, height=46)', '加入輸入框', '名字框 = 輸入框("你的名字")', 'name_box = input_box("Your name")'],
+  ['按鈕("開始", x=250, y=250, 寬度=180, 高度=56)', 'button("Start", x=250, y=250, width=180, height=56)', '加入可點擊按鈕', '開始鈕 = 按鈕("開始")', 'start = button("Start")'],
+  ['圖片("貓", x=20, y=20, 寬度=96, 高度=96)', 'image("貓", x=20, y=20, width=96, height=96)', '顯示素材庫圖片', '標誌 = 圖片("星星")', 'logo = image("星星")'],
+  ['面板("設定", x=120, y=20, 寬度=400, 高度=300)', 'panel("Settings", x=120, y=20, width=400, height=300)', '加入整理 UI 的底板', '設定板 = 面板("設定")', 'settings = panel("Settings")'],
+  ['勾選框("音效", x=150, y=80, 寬度=180, 高度=42)', 'checkbox("Sound", x=150, y=80, width=180, height=42)', '加入可勾選開關', '音效選項 = 勾選框("音效")', 'sound_option = checkbox("Sound")'],
+  ['滑桿("音量", x=150, y=130, 寬度=220, 高度=52)', 'slider("Volume", x=150, y=130, width=220, height=52)', '加入 0 到 100 的滑桿', '音量 = 滑桿("音量")', 'volume = slider("Volume")'],
+  ['進度條("血量", x=150, y=190, 寬度=220, 高度=42)', 'progress_bar("Health", x=150, y=190, width=220, height=42)', '顯示血量、經驗或時間', '血量條 = 進度條("血量")', 'health = progress_bar("Health")'],
+  ['對話框("你好！", x=160, y=240, 寬度=280, 高度=100)', 'dialog("Hello!", x=160, y=240, width=280, height=100)', '加入故事對話框', '對話 = 對話框("歡迎！")', 'message = dialog("Welcome!")'],
+  ['選項按鈕("簡單 / 困難", x=130, y=350, 寬度=360, 高度=52)', 'option_buttons("Easy / Hard", x=130, y=350, width=360, height=52)', '加入一排選項按鈕', '難度 = 選項按鈕("簡單 / 困難")', 'difficulty = option_buttons("Easy / Hard")'],
+  ['清單("貓 / 狗", x=150, y=410, 寬度=220, 高度=48)', 'list_box("Cat / Dog", x=150, y=410, width=220, height=48)', '加入輪流選擇的清單', '角色清單 = 清單("貓 / 狗")', 'characters = list_box("Cat / Dog")'],
+  ['提示框("過關！", x=330, y=30, 寬度=240, 高度=56)', 'toast("You win!", x=330, y=30, width=240, height=56)', '顯示重要提示', '提示 = 提示框("獲得金幣！")', 'notice = toast("Coin!")'],
   ['音效("金幣")', 'sound("金幣")', '播放一次音效', '音效("跳躍")', 'sound("跳躍")'],
   ['音樂("遊樂園") / 停音樂()', 'music("遊樂園") / stop_music()', '播放或停止循環背景音樂', '音樂("快樂")', 'music("快樂")'],
   ['按著("→")', 'key_down("right")', '檢查鍵盤是否按住', 'if 按著("空白"): 貓.跳()', 'if key_down("space"): cat.jump()'],
@@ -1457,7 +1459,7 @@ function openTutorial() {
       <div class="tut-page" data-page="start">
         <h4>第一步：寫程式</h4>
         <p>在左邊寫字的地方寫程式，就像在寫故事一樣：<br>
-        <code>背景("草原")</code> 是「換上草原的背景」、<code>角色("貓", 100, 100, 32)</code> 是「把貓放在畫面上」。還沒執行時可以直接拖曳或縮放角色，程式碼會一起改變。</p>
+        <code>背景("草原")</code> 是「換上草原的背景」、<code>角色("貓", x=100, y=100, 大小=32)</code> 是「把貓放在畫面上」。還沒執行時可以直接拖曳或縮放角色，程式碼會一起改變。</p>
         <h4>第二步：按 ▶ 執行</h4>
         <p>按下橘色的 <b>▶ 執行</b>，右邊就會開始跑你的遊戲！<br>
         遊戲在跑的時候，▶ 執行 會變成紅色的 <b>⏹ 停止</b>，按下去遊戲就停了。<br>
@@ -1481,7 +1483,7 @@ function openTutorial() {
           <tr><th>指令</th><th>做什麼</th><th>例子</th></tr>
           ${cmdRows}
         </table>
-        <p class="tut-tip">💡 <code>角色("貓", 100, 100, 32)</code> 的數字依序是 x、y 和大小；也可以直接在場景裡拖曳與縮放。</p>
+        <p class="tut-tip">💡 <code>角色("貓", x=100, y=100, 大小=32)</code> 直接寫出每個數字的用途；也可以在場景裡拖曳與縮放。</p>
       </div>
       <div class="tut-page" data-page="keys" hidden>
         <h4>⌨️ 支援的鍵盤按鍵對照表</h4>

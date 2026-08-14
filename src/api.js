@@ -280,21 +280,48 @@ def 時間到(名字):
 def 剩餘時間(名字):
     return __gb.countdown_remaining(名字)
 
-# English aliases (same behavior as the Chinese commands)
+# English creation functions use English keyword parameter names.
 background = 背景
-sprite = 角色
-text = 文字
-input_box = 輸入框
-button = 按鈕
-image = 圖片
-panel = 面板
-checkbox = 勾選框
-slider = 滑桿
-progress_bar = 進度條
-dialog = 對話框
-option_buttons = 選項按鈕
-list_box = 清單
-toast = 提示框
+
+def sprite(name, x=None, y=None, size=None):
+    return __gb.add_sprite(name, x, y, size)
+
+def text(content, x=None, y=None, size=None, color=None):
+    return __gb.add_text(content, x, y, size, color)
+
+def input_box(placeholder="Enter text", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("input", placeholder, x, y, width, height)
+
+def button(text="Button", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("button", text, x, y, width, height)
+
+def image(asset="貓", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("image", asset, x, y, width, height)
+
+def panel(title="Menu", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("panel", title, x, y, width, height)
+
+def checkbox(text="Sound", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("checkbox", text, x, y, width, height)
+
+def slider(text="Volume", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("slider", text, x, y, width, height)
+
+def progress_bar(text="Health", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("progress", text, x, y, width, height)
+
+def dialog(text="Hello!", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("dialog", text, x, y, width, height)
+
+def option_buttons(options="Easy / Normal / Hard", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("options", options, x, y, width, height)
+
+def list_box(options="Cat / Dog / Rabbit", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("list", options, x, y, width, height)
+
+def toast(text="You win!", x=None, y=None, width=None, height=None):
+    return __gb.add_ui("toast", text, x, y, width, height)
+
 key_down = 按著
 sound = 音效
 music = 音樂

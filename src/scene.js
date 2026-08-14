@@ -3,16 +3,32 @@
 
 import { findAsset, loadAssetImage } from './assets.js'
 
-const ROLE_RE = /^(\s*)([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(角色|sprite)\(\s*(["'])(.*?)\4\s*(?:,\s*(-?\d+(?:\.\d+)?))?\s*(?:,\s*(-?\d+(?:\.\d+)?))?\s*(?:,\s*(-?\d+(?:\.\d+)?))?\s*\)\s*(#.*)?$/u
 const BG_RE = /^\s*(背景|background)\(\s*(["'])(.*?)\2\s*\)\s*(?:#.*)?$/u
 const COLOR_RE = /^([\p{L}_][\p{L}\p{N}_]*)\s*\.\s*(顏色|set_color)\(\s*(["'])(.*?)\3\s*\)\s*(#.*)?$/u
-const TEXT_RE = /^(?:([\p{L}_][\p{L}\p{N}_]*)\s*=\s*)?(文字|text)\(\s*(["'])(.*?)\3\s*(?:,\s*(-?\d+(?:\.\d+)?))?\s*(?:,\s*(-?\d+(?:\.\d+)?))?\s*(?:,\s*(-?\d+(?:\.\d+)?))?\s*(?:,\s*(["'])(.*?)\8)?\s*\)\s*(#.*)?$/su
-const UI_RE = /^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*(按鈕|輸入框|圖片|面板|勾選框|滑桿|進度條|對話框|選項按鈕|清單|提示框|button|input_box|image|panel|checkbox|slider|progress_bar|dialog|option_buttons|list_box|toast)\(\s*(["'])(.*?)\3\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)\s*(#.*)?$/u
+const CALL_RE = /^(\s*)(?:([\p{L}_][\p{L}\p{N}_]*)\s*=\s*)?([\p{L}_][\p{L}\p{N}_]*)\s*\(([\s\S]*)\)\s*(#.*)?$/u
+const NUMBER_RE = /^-?\d+(?:\.\d+)?$/
+const ROLE_COMMANDS = new Set(['角色', 'sprite'])
+const TEXT_COMMANDS = new Set(['文字', 'text'])
 const UI_TYPES = {
   按鈕: 'button', 輸入框: 'input', 圖片: 'image', 面板: 'panel', 勾選框: 'checkbox',
   滑桿: 'slider', 進度條: 'progress', 對話框: 'dialog', 選項按鈕: 'options', 清單: 'list', 提示框: 'toast',
   button: 'button', input_box: 'input', image: 'image', panel: 'panel', checkbox: 'checkbox',
   slider: 'slider', progress_bar: 'progress', dialog: 'dialog', option_buttons: 'options', list_box: 'list', toast: 'toast',
+}
+const FIRST_ARGUMENT_NAMES = {
+  角色: ['名字'], sprite: ['name'],
+  文字: ['內容'], text: ['content'],
+  輸入框: ['提示'], input_box: ['placeholder'],
+  按鈕: ['內容'], button: ['text'],
+  圖片: ['素材'], image: ['asset'],
+  面板: ['標題'], panel: ['title'],
+  勾選框: ['內容'], checkbox: ['text'],
+  滑桿: ['內容'], slider: ['text'],
+  進度條: ['內容'], progress_bar: ['text'],
+  對話框: ['內容'], dialog: ['text'],
+  選項按鈕: ['選項'], option_buttons: ['options'],
+  清單: ['選項'], list_box: ['options'],
+  提示框: ['內容'], toast: ['text'],
 }
 const SCENE_COLORS = [
   { label: '原色', value: '原色', color: 'transparent' },
@@ -47,6 +63,82 @@ function parenthesisDepth(source) {
   return depth
 }
 
+function splitArguments(source) {
+  const parts = []
+  let start = 0
+  let depth = 0
+  let quote = null
+  let escaped = false
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]
+    if (escaped) {
+      escaped = false
+      continue
+    }
+    if (quote) {
+      if (char === '\\') escaped = true
+      else if (char === quote) quote = null
+      continue
+    }
+    if (char === '"' || char === "'") quote = char
+    else if (char === '(' || char === '[' || char === '{') depth++
+    else if (char === ')' || char === ']' || char === '}') depth--
+    else if (char === ',' && depth === 0) {
+      parts.push(source.slice(start, index).trim())
+      start = index + 1
+    }
+  }
+  const tail = source.slice(start).trim()
+  if (tail) parts.push(tail)
+  return parts
+}
+
+function parseCall(statement) {
+  const match = statement.match(CALL_RE)
+  if (!match) return null
+  const positional = []
+  const named = new Map()
+  for (const token of splitArguments(match[4])) {
+    const keyword = token.match(/^([\p{L}_][\p{L}\p{N}_]*)\s*=\s*([\s\S]+)$/u)
+    if (keyword) named.set(keyword[1], keyword[2].trim())
+    else positional.push(token)
+  }
+  return {
+    indent: match[1],
+    variable: match[2] || null,
+    command: match[3],
+    positional,
+    named,
+    namedArgs: named.size > 0,
+    comment: match[5] || '',
+  }
+}
+
+function callArgument(call, index, names = []) {
+  for (const name of names) {
+    if (call.named.has(name)) return call.named.get(name)
+  }
+  return call.positional[index]
+}
+
+function stringArgument(value) {
+  const source = String(value ?? '').trim()
+  const quote = source[0]
+  if ((quote !== '"' && quote !== "'") || source.at(-1) !== quote) return null
+  const inner = source.slice(1, -1)
+  try {
+    if (quote === '"') return JSON.parse(source)
+  } catch {
+    return inner
+  }
+  return inner.replace(/\\'/g, "'").replace(/\\\\/g, '\\')
+}
+
+function numberArgument(value, fallback) {
+  const source = String(value ?? '').trim()
+  return NUMBER_RE.test(source) ? Number(source) : fallback
+}
+
 export function parseScene(code) {
   const lines = code.split('\n')
   const sprites = []
@@ -68,18 +160,22 @@ export function parseScene(code) {
         statement += '\n' + lines[endIndex]
         statementTo += 1 + lines[endIndex].length
       }
-      const text = statement.match(TEXT_RE)
-      if (text) {
+      const call = parseCall(statement)
+      const content = call && TEXT_COMMANDS.has(call.command)
+        ? stringArgument(callArgument(call, 0, FIRST_ARGUMENT_NAMES[call.command]))
+        : null
+      if (call && content != null) {
         texts.push({
           kind: 'text',
-          variable: text[1] || null,
-          command: text[2],
-          text: text[4],
-          x: text[5] == null ? 320 : Number(text[5]),
-          y: text[6] == null ? 60 : Number(text[6]),
-          size: text[7] == null ? 24 : Number(text[7]),
-          color: text[9] || '#333333',
-          comment: text[10] || '',
+          variable: call.variable,
+          command: call.command,
+          text: content,
+          x: numberArgument(callArgument(call, 1, ['x']), 320),
+          y: numberArgument(callArgument(call, 2, ['y']), 60),
+          size: numberArgument(callArgument(call, 3, ['大小', 'size']), 24),
+          color: stringArgument(callArgument(call, 4, ['顏色', 'color'])) || '#333333',
+          namedArgs: call.namedArgs,
+          comment: call.comment,
           lineIndex: index,
           from: offset,
           to: statementTo,
@@ -94,19 +190,25 @@ export function parseScene(code) {
       offset += line.length + 1
       continue
     }
-    const ui = line.match(UI_RE)
-    if (ui) {
+    const call = parseCall(line)
+    const uiType = call ? UI_TYPES[call.command] : null
+    const uiLabel = call && uiType
+      ? stringArgument(callArgument(call, 0, FIRST_ARGUMENT_NAMES[call.command]))
+      : null
+    if (call?.variable && uiType && uiLabel != null) {
+      const isButton = uiType === 'button'
       uis.push({
         kind: 'ui',
-        variable: ui[1],
-        type: UI_TYPES[ui[2]],
-        command: ui[2],
-        label: ui[4],
-        x: Number(ui[5]),
-        y: Number(ui[6]),
-        width: Number(ui[7]),
-        height: Number(ui[8]),
-        comment: ui[9] || '',
+        variable: call.variable,
+        type: uiType,
+        command: call.command,
+        label: uiLabel,
+        x: numberArgument(callArgument(call, 1, ['x']), 220),
+        y: numberArgument(callArgument(call, 2, ['y']), isButton ? 220 : 160),
+        width: numberArgument(callArgument(call, 3, ['寬度', 'width']), isButton ? 180 : 220),
+        height: numberArgument(callArgument(call, 4, ['高度', 'height']), isButton ? 56 : 46),
+        namedArgs: call.namedArgs,
+        comment: call.comment,
         lineIndex: index,
         from: offset,
         to: offset + line.length,
@@ -114,16 +216,19 @@ export function parseScene(code) {
       offset += line.length + 1
       continue
     }
-    const role = line.match(ROLE_RE)
-    if (role) {
+    const roleName = call && ROLE_COMMANDS.has(call.command)
+      ? stringArgument(callArgument(call, 0, FIRST_ARGUMENT_NAMES[call.command]))
+      : null
+    if (call?.variable && roleName != null) {
       sprites.push({
-        variable: role[2],
-        command: role[3],
-        name: role[5],
-        x: role[6] == null ? 200 : Number(role[6]),
-        y: role[7] == null ? 200 : Number(role[7]),
-        size: role[8] == null ? 32 : Number(role[8]),
-        comment: role[9] || '',
+        variable: call.variable,
+        command: call.command,
+        name: roleName,
+        x: numberArgument(callArgument(call, 1, ['x']), 200),
+        y: numberArgument(callArgument(call, 2, ['y']), 200),
+        size: numberArgument(callArgument(call, 3, ['大小', 'size']), 32),
+        namedArgs: call.namedArgs,
+        comment: call.comment,
         lineIndex: index,
         from: offset,
         to: offset + line.length,
@@ -166,18 +271,30 @@ function integer(value) {
 
 function roleLine(meta, x, y, size) {
   const comment = meta.comment ? ' ' + meta.comment.trimStart() : ''
-  return `${meta.variable} = ${meta.command || '角色'}(${JSON.stringify(meta.name)}, ${integer(x)}, ${integer(y)}, ${integer(size)})${comment}`
+  const command = meta.command || '角色'
+  const args = meta.namedArgs
+    ? `${JSON.stringify(meta.name)}, x=${integer(x)}, y=${integer(y)}, ${command === 'sprite' ? 'size' : '大小'}=${integer(size)}`
+    : `${JSON.stringify(meta.name)}, ${integer(x)}, ${integer(y)}, ${integer(size)}`
+  return `${meta.variable} = ${command}(${args})${comment}`
 }
 
 function textLine(meta, x, y, size, color = meta.color) {
   const comment = meta.comment ? ' ' + meta.comment.trimStart() : ''
   const assignment = meta.variable ? `${meta.variable} = ` : ''
-  return `${assignment}${meta.command || '文字'}(${JSON.stringify(meta.text)}, ${integer(x)}, ${integer(y)}, ${integer(size)}, ${JSON.stringify(color || '#333333')})${comment}`
+  const command = meta.command || '文字'
+  const args = meta.namedArgs
+    ? `${JSON.stringify(meta.text)}, x=${integer(x)}, y=${integer(y)}, ${command === 'text' ? 'size' : '大小'}=${integer(size)}, ${command === 'text' ? 'color' : '顏色'}=${JSON.stringify(color || '#333333')}`
+    : `${JSON.stringify(meta.text)}, ${integer(x)}, ${integer(y)}, ${integer(size)}, ${JSON.stringify(color || '#333333')}`
+  return `${assignment}${command}(${args})${comment}`
 }
 
 function uiLine(meta, x, y, width, height) {
   const comment = meta.comment ? ' ' + meta.comment.trimStart() : ''
-  return `${meta.variable} = ${meta.command}(${JSON.stringify(meta.label)}, ${integer(x)}, ${integer(y)}, ${integer(width)}, ${integer(height)})${comment}`
+  const english = /^[a-z_]+$/.test(meta.command)
+  const args = meta.namedArgs
+    ? `${JSON.stringify(meta.label)}, x=${integer(x)}, y=${integer(y)}, ${english ? 'width' : '寬度'}=${integer(width)}, ${english ? 'height' : '高度'}=${integer(height)}`
+    : `${JSON.stringify(meta.label)}, ${integer(x)}, ${integer(y)}, ${integer(width)}, ${integer(height)}`
+  return `${meta.variable} = ${meta.command}(${args})${comment}`
 }
 
 export class SceneController {
@@ -552,7 +669,7 @@ export class SceneController {
     const y = Math.max(0, Math.min(this.canvas.height - size, integer(sprite.y + 44)))
     const roleCommand = meta.command || '角色'
     const colorCommand = roleCommand === 'sprite' ? 'set_color' : '顏色'
-    const lines = [`${variable} = ${roleCommand}(${JSON.stringify(meta.name)}, ${x}, ${y}, ${size})`]
+    const lines = [roleLine({ ...meta, variable, comment: '' }, x, y, size)]
     if (meta.colorMeta) lines.push(`${variable}.${colorCommand}(${JSON.stringify(meta.tint)})`)
     const insertAt = meta.colorMeta?.to ?? meta.to
     this.replaceRange(insertAt, insertAt, `\n${lines.join('\n')}`)
