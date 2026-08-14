@@ -6,6 +6,7 @@ import { findAsset, loadAssetImage } from './assets.js'
 const BG_RE = /^\s*(背景|background)\(\s*(["'])(.*?)\2\s*\)\s*(?:#.*)?$/u
 const COLOR_RE = /^([\p{L}_][\p{L}\p{N}_]*)\s*\.\s*(顏色|set_color)\(\s*(["'])(.*?)\3\s*\)\s*(#.*)?$/u
 const CALL_RE = /^(\s*)(?:([\p{L}_][\p{L}\p{N}_]*)\s*=\s*)?([\p{L}_][\p{L}\p{N}_]*)\s*\(([\s\S]*)\)\s*(#.*)?$/u
+const CALL_START_RE = /^(?:[\p{L}_][\p{L}\p{N}_]*\s*=\s*)?[\p{L}_][\p{L}\p{N}_]*\s*\(/u
 const NUMBER_RE = /^-?\d+(?:\.\d+)?$/
 const ROLE_COMMANDS = new Set(['角色', 'sprite'])
 const TEXT_COMMANDS = new Set(['文字', 'text'])
@@ -150,47 +151,41 @@ export function parseScene(code) {
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]
-    const textStart = /^(?:[\p{L}_][\p{L}\p{N}_]*\s*=\s*)?(?:文字|text)\s*\(/u.test(line)
-    if (textStart) {
-      let statement = line
-      let endIndex = index
-      let statementTo = offset + line.length
-      while (parenthesisDepth(statement) > 0 && endIndex + 1 < lines.length) {
-        endIndex++
-        statement += '\n' + lines[endIndex]
-        statementTo += 1 + lines[endIndex].length
-      }
-      const call = parseCall(statement)
-      const content = call && TEXT_COMMANDS.has(call.command)
-        ? stringArgument(callArgument(call, 0, FIRST_ARGUMENT_NAMES[call.command]))
-        : null
-      if (call && content != null) {
-        texts.push({
-          kind: 'text',
-          variable: call.variable,
-          command: call.command,
-          text: content,
-          x: numberArgument(callArgument(call, 1, ['x']), 320),
-          y: numberArgument(callArgument(call, 2, ['y']), 60),
-          size: numberArgument(callArgument(call, 3, ['大小', 'size']), 24),
-          color: stringArgument(callArgument(call, 4, ['顏色', 'color'])) || '#333333',
-          namedArgs: call.namedArgs,
-          comment: call.comment,
-          lineIndex: index,
-          from: offset,
-          to: statementTo,
-        })
-      }
-      index = endIndex
-      offset = statementTo + 1
-      continue
-    }
     // v1.3 只解析最外層，def/if 內的動態角色留給 Game 執行。
     if (/^\s/.test(line)) {
       offset += line.length + 1
       continue
     }
-    const call = parseCall(line)
+    // 所有頂層建立指令共用多行收集，直到最外層括號關閉。
+    let statement = line
+    let endIndex = index
+    let statementTo = offset + line.length
+    while (CALL_START_RE.test(line) && parenthesisDepth(statement) > 0 && endIndex + 1 < lines.length) {
+      endIndex++
+      statement += '\n' + lines[endIndex]
+      statementTo += 1 + lines[endIndex].length
+    }
+    const call = parseCall(statement)
+    const content = call && TEXT_COMMANDS.has(call.command)
+      ? stringArgument(callArgument(call, 0, FIRST_ARGUMENT_NAMES[call.command]))
+      : null
+    if (call && content != null) {
+      texts.push({
+        kind: 'text',
+        variable: call.variable,
+        command: call.command,
+        text: content,
+        x: numberArgument(callArgument(call, 1, ['x']), 320),
+        y: numberArgument(callArgument(call, 2, ['y']), 60),
+        size: numberArgument(callArgument(call, 3, ['大小', 'size']), 24),
+        color: stringArgument(callArgument(call, 4, ['顏色', 'color'])) || '#333333',
+        namedArgs: call.namedArgs,
+        comment: call.comment,
+        lineIndex: index,
+        from: offset,
+        to: statementTo,
+      })
+    }
     const uiType = call ? UI_TYPES[call.command] : null
     const uiLabel = call && uiType
       ? stringArgument(callArgument(call, 0, FIRST_ARGUMENT_NAMES[call.command]))
@@ -211,10 +206,8 @@ export function parseScene(code) {
         comment: call.comment,
         lineIndex: index,
         from: offset,
-        to: offset + line.length,
+        to: statementTo,
       })
-      offset += line.length + 1
-      continue
     }
     const roleName = call && ROLE_COMMANDS.has(call.command)
       ? stringArgument(callArgument(call, 0, FIRST_ARGUMENT_NAMES[call.command]))
@@ -231,28 +224,26 @@ export function parseScene(code) {
         comment: call.comment,
         lineIndex: index,
         from: offset,
-        to: offset + line.length,
+        to: statementTo,
       })
-    } else {
-      const bg = line.match(BG_RE)
-      if (bg) {
-        background = bg[3]
-      }
-      if (!bg) {
-        const color = line.match(COLOR_RE)
-        if (color) {
-          colors.set(color[1], {
-            command: color[2],
-            value: color[4],
-            comment: color[5] || '',
-            lineIndex: index,
-            from: offset,
-            to: offset + line.length,
-          })
-        }
+    }
+    const bg = statement.match(BG_RE)
+    if (bg) background = bg[3]
+    if (!bg && endIndex === index) {
+      const color = line.match(COLOR_RE)
+      if (color) {
+        colors.set(color[1], {
+          command: color[2],
+          value: color[4],
+          comment: color[5] || '',
+          lineIndex: index,
+          from: offset,
+          to: statementTo,
+        })
       }
     }
-    offset += line.length + 1
+    index = endIndex
+    offset = statementTo + 1
   }
   for (const sprite of sprites) {
     sprite.colorMeta = colors.get(sprite.variable) || null
