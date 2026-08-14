@@ -219,11 +219,64 @@ export function createGameApi(world, pressedKeys) {
   }
 }
 
-// 每次執行前注入 Python 全域的中文指令
+// 每次執行前注入 Python 全域的中文指令與迴圈安全守護
 export const PYTHON_BOOTSTRAP = `
+import ast as _gb_ast
 import inspect as _gb_inspect
 import math as _gb_math
 import random as _gb_random
+
+_GB_MAX_LOOP_ITERATIONS = 100000
+_gb_loop_counter = 0
+
+def _gb_reset_loop_counter():
+    global _gb_loop_counter
+    _gb_loop_counter = 0
+
+def _gb_loop_guard():
+    global _gb_loop_counter
+    _gb_loop_counter += 1
+    if _gb_loop_counter > _GB_MAX_LOOP_ITERATIONS:
+        raise RuntimeError("⚠️ 迴圈執行次數過多（超過 100,000 次），可能陷入無窮迴圈了！請檢查 while 或 for 條件。")
+
+class _GbLoopTransformer(_gb_ast.NodeTransformer):
+    def visit_While(self, node):
+        self.generic_visit(node)
+        guard_call = _gb_ast.Expr(
+            value=_gb_ast.Call(
+                func=_gb_ast.Name(id='_gb_loop_guard', ctx=_gb_ast.Load()),
+                args=[],
+                keywords=[]
+            )
+        )
+        _gb_ast.copy_location(guard_call, node)
+        node.body.insert(0, guard_call)
+        return node
+
+    def visit_For(self, node):
+        self.generic_visit(node)
+        guard_call = _gb_ast.Expr(
+            value=_gb_ast.Call(
+                func=_gb_ast.Name(id='_gb_loop_guard', ctx=_gb_ast.Load()),
+                args=[],
+                keywords=[]
+            )
+        )
+        _gb_ast.copy_location(guard_call, node)
+        node.body.insert(0, guard_call)
+        return node
+
+def _gb_run_code(source_code):
+    _gb_reset_loop_counter()
+    try:
+        tree = _gb_ast.parse(source_code)
+        transformer = _GbLoopTransformer()
+        transformed = transformer.visit(tree)
+        _gb_ast.fix_missing_locations(transformed)
+        code_obj = compile(transformed, filename="<gamebook>", mode="exec")
+        exec(code_obj, globals())
+    except SyntaxError:
+        exec(source_code, globals())
 
 def 隨機數(最小值, 最大值):
     try:

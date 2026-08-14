@@ -317,8 +317,9 @@ btnRun.addEventListener('click', async () => {
     gameApi.reset_runtime()
     gameApi.stop_music()   // 舊的音樂不帶進新的一局
     pyodide.globals.set('__gb', gameApi)   // 讓 Python 端可以呼叫 JS
-    await pyodide.runPythonAsync(PYTHON_BOOTSTRAP)   // 註冊中文指令
-    await pyodide.runPythonAsync(code)
+    await pyodide.runPythonAsync(PYTHON_BOOTSTRAP)   // 註冊中文指令與迴圈守護
+    pyodide.globals.set('__gb_user_code', code)
+    await pyodide.runPythonAsync('_gb_run_code(__gb_user_code)')
     editor.contentDOM.blur()   // 鍵盤交給遊戲，不在編輯器裡移動游標
     btnRun.blur()
     startLoop()   // 第 10 步：開始遊戲迴圈（def 更新() 會一直跑）
@@ -425,6 +426,7 @@ import traceback as _gb_traceback
 
 function translateError(err) {
   const msg = errorText(err)
+  if (/迴圈執行次數過多|無窮迴圈/.test(msg)) return '迴圈執行次數過多（超過 100,000 次），可能陷入無窮迴圈了！請檢查 while 或 for 條件。'
   if (/等待\(\) 的秒數必須是 0 或正數/.test(msg)) return '等待() 的秒數必須是 0 或正數，例如：等待(0.5)'
   if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
   if (/AttributeError:[\s\S]*(內容|數值|選擇)/.test(msg)) return 'v1.5 已拆分 UI 讀寫語法：使用 .取得內容()／.設定內容()、.取得數值()／.設定數值() 或 .取得選項()'
@@ -517,7 +519,8 @@ function startLoop() {
         world.updateCollisionDeleteRules()
         world.updateSpeech(elapsed / 1000)
         world.updateHud(elapsed / 1000)
-        // 呼叫 Python 的 更新()（沒定義就略過；遊戲結束則不繼續呼叫）
+        // 呼叫 Python 的 更新()（每幀重設迴圈計數器；沒定義就略過；遊戲結束則不繼續呼叫）
+        pyodide.runPython('_gb_reset_loop_counter()')
         const updateName = pyodide.runPython(`'更新' if '更新' in globals() else ('update' if 'update' in globals() else '')`)
         if (updateName && !world.hasPendingMovement() && !world.isGameOver()) {
           await pyodide.runPythonAsync(`${updateName}()`)
