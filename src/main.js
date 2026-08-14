@@ -353,6 +353,7 @@ function normalizeFullWidth(code) {
 // ── 第 12 步：錯誤訊息翻譯（中文、講人話、附修法）──
 function translateError(err) {
   const msg = String((err && err.message) || err || '')
+  if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
   let m = msg.match(/NameError: name '([^']+)' is not defined/)
   if (m) return `找不到「${m[1]}」！檢查拼字，或先建立它（例：${m[1]} = 角色("名字")）`
   m = msg.match(/unmatched '\)'/)
@@ -380,10 +381,11 @@ canvas.addEventListener('pointerdown', (event) => {
   const rect = canvas.getBoundingClientRect()
   const x = (event.clientX - rect.left) * canvas.width / rect.width
   const y = (event.clientY - rect.top) * canvas.height / rect.height
-  const target = world.clickAt(x, y)
-  if (target?.type === 'slider') {
+  const target = world.hitTestAt(x, y)
+  if (target) {
     activeUiPointer = { pointerId: event.pointerId, target }
     canvas.setPointerCapture(event.pointerId)
+    if (target.type === 'slider') world.dragUiAt(target, x)
   }
 })
 
@@ -395,7 +397,14 @@ canvas.addEventListener('pointermove', (event) => {
 })
 
 function releaseUiPointer(event) {
-  if (activeUiPointer && event.pointerId === activeUiPointer.pointerId) activeUiPointer = null
+  if (!activeUiPointer || event.pointerId !== activeUiPointer.pointerId) return
+  if (event.type === 'pointerup') {
+    const rect = canvas.getBoundingClientRect()
+    const x = (event.clientX - rect.left) * canvas.width / rect.width
+    const y = (event.clientY - rect.top) * canvas.height / rect.height
+    if (world.hitTestAt(x, y) === activeUiPointer.target) world.clickAt(x, y)
+  }
+  activeUiPointer = null
 }
 
 canvas.addEventListener('pointerup', releaseUiPointer)
@@ -1290,7 +1299,7 @@ def 更新():
 ghost = sprite("幽靈", 280, 180, 96)
 
 def update():
-    if ghost.is_clicked():
+    if ghost.clicked():
         ghost.set_color("#8e24aa")
         sound("勝利")
         text("Ghost caught!")`
@@ -1353,7 +1362,7 @@ notice = toast("Adjust settings and press Start", 210, 410, 300, 46)
 
 def update():
     preview.set_value(volume.get_value())
-    if start.is_clicked():
+    if start.clicked():
         notice.set_text(f"{characters.selected()} · {difficulty.selected()}")
         if sound_option.is_checked():
             sound("點擊")`
@@ -1395,7 +1404,7 @@ const TUTORIAL_COMMANDS = [
   ['碰到(其他)', 'collides(other)', '檢查角色碰撞，固定回傳 True／False', '貓.碰到(金幣)', 'cat.collides(coin)'],
   ['碰到哪一個("名字")', 'collided_with("name")', '取得第一個碰到的同名角色', '目標 = 貓.碰到哪一個("金幣")', 'target = cat.collided_with("coin")'],
   ['碰到就刪除(其他)', 'delete_on_collision(other)', '持續檢查碰撞並自動刪除目標，不需要 def 更新()', '貓.碰到就刪除(金幣)', 'cat.delete_on_collision(coin)'],
-  ['被點擊()', 'is_clicked()', '檢查角色或 UI 是否剛被點擊', '開始鈕.被點擊()', 'start.is_clicked()'],
+  ['被點擊()', 'clicked()', '完成一次點擊後回傳一次 True', '開始鈕.被點擊()', 'start.clicked()'],
   ['設定位置(x, y)', 'set_position(x, y)', '設定角色、文字或 UI 的位置', '貓.設定位置(100, 200)', 'cat.set_position(100, 200)'],
   ['取得X() / 取得Y()', 'get_x() / get_y()', '取得角色現在的座標', 'x = 貓.取得X()', 'x = cat.get_x()'],
   ['大小(寬, 高)', 'set_size(width, height)', '設定文字大小或 UI 寬高', '按鈕元件.大小(200, 60)', 'start.set_size(200, 60)'],

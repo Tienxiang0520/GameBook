@@ -93,7 +93,7 @@ export class GameWorld {
       sceneMeta: null,
       tintColor: null,
       tintCache: null,
-      clicked: false,
+      clickPending: false,
       arrowControlSpeed: 0,
       controlKeys: null,
       controlBounceX: 1,
@@ -154,8 +154,8 @@ export class GameWorld {
       world.render()
     }
     sprite.被點擊 = () => {
-      const clicked = sprite.clicked
-      sprite.clicked = false
+      const clicked = sprite.clickPending
+      sprite.clickPending = false
       return clicked
     }
     const destroy = () => { world.removeSprite(sprite) }
@@ -214,7 +214,7 @@ export class GameWorld {
       stay_on_screen: sprite.留在畫面內, bounce_on_edge: sprite.碰到邊緣就反彈,
       set_position: sprite.設定位置, get_x: sprite.取得X, get_y: sprite.取得Y,
       hide: sprite.隱藏, show: sprite.出現, set_color: sprite.顏色,
-      is_clicked: sprite.被點擊, delete: sprite.刪除, remove: sprite.移除, destroy: sprite.銷毀,
+      clicked: sprite.被點擊, delete: sprite.刪除, remove: sprite.移除, destroy: sprite.銷毀,
       collides: sprite.碰到, collided_with: sprite.碰到哪一個,
       delete_on_collision: sprite.碰到就刪除, jump: sprite.跳,
     })
@@ -451,7 +451,7 @@ export class GameWorld {
       w: Math.max(80, Number(width ?? (isButton ? 180 : 220))),
       h: Math.max(36, Number(height ?? (isButton ? 56 : 46))),
       visible: true,
-      clicked: false,
+      clickPending: false,
       checked: false,
       value: 60,
       selectedIndex: 0,
@@ -485,15 +485,15 @@ export class GameWorld {
     item.隱藏 = () => { item.visible = false; world.render() }
     item.出現 = () => { item.visible = true; world.render() }
     item.被點擊 = () => {
-      const clicked = item.clicked
-      item.clicked = false
+      const clicked = item.clickPending
+      item.clickPending = false
       return clicked
     }
     Object.assign(item, {
       set_position: item.設定位置, set_size: item.大小, set_text: item.內容,
       get_value: item.數值, set_value: item.數值,
       is_checked: item.已勾選, set_checked: item.設定勾選, selected: item.選擇,
-      set_color: item.顏色, hide: item.隱藏, show: item.出現, is_clicked: item.被點擊,
+      set_color: item.顏色, hide: item.隱藏, show: item.出現, clicked: item.被點擊,
     })
     this.uiElements.push(item)
     return item
@@ -512,21 +512,11 @@ export class GameWorld {
            s1.y < s2.y + s2.h && s1.y + s1.h > s2.y
   }
 
-  clickAt(x, y) {
+  hitTestAt(x, y) {
     for (let i = this.uiElements.length - 1; i >= 0; i--) {
       const item = this.uiElements[i]
       if (!item.visible) continue
       if (x >= item.x && x <= item.x + item.w && y >= item.y && y <= item.y + item.h) {
-        item.clicked = true
-        if (item.type === 'checkbox') item.checked = !item.checked
-        if (item.type === 'slider') item.value = Math.max(0, Math.min(100, (x - item.x - 12) / Math.max(1, item.w - 24) * 100))
-        if (item.type === 'options' && item.options.length) {
-          item.selectedIndex = Math.max(0, Math.min(item.options.length - 1, Math.floor((x - item.x) / (item.w / item.options.length))))
-        }
-        if (item.type === 'list' && item.options.length) {
-          item.selectedIndex = (item.selectedIndex + 1) % item.options.length
-        }
-        this.render()
         return item
       }
     }
@@ -536,11 +526,26 @@ export class GameWorld {
       if (!sprite.visible) continue
       if (x >= sprite.x && x <= sprite.x + sprite.w &&
           y >= sprite.y && y <= sprite.y + sprite.h) {
-        sprite.clicked = true
         return sprite
       }
     }
     return null
+  }
+
+  clickAt(x, y) {
+    const target = this.hitTestAt(x, y)
+    if (!target) return null
+    target.clickPending = true
+    if (target.type === 'checkbox') target.checked = !target.checked
+    if (target.type === 'slider') this.dragUiAt(target, x)
+    if (target.type === 'options' && target.options.length) {
+      target.selectedIndex = Math.max(0, Math.min(target.options.length - 1, Math.floor((x - target.x) / (target.w / target.options.length))))
+    }
+    if (target.type === 'list' && target.options.length) {
+      target.selectedIndex = (target.selectedIndex + 1) % target.options.length
+    }
+    this.render()
+    return target
   }
 
   dragUiAt(item, x) {
