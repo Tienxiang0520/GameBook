@@ -1077,33 +1077,66 @@ function openChangelog() {
     <div class="modal changelog-modal">
       <div class="changelog-header">
         <h3>📢 版本更新紀錄</h3>
-        <span class="version-badge">v1.4 最新版</span>
+        <span class="version-badge">v1.5 最新版</span>
       </div>
       <div class="changelog-body">
-        <h4 style="margin: 0 0 10px 0; color: #4caf50; border-bottom: 2px solid #e8f5e9; padding-bottom: 6px; font-size: 15px;">⏱️ v1.4 時間與互動</h4>
+        <h4 style="margin: 0 0 10px 0; color: #ff9800; border-bottom: 2px solid #fff3e0; padding-bottom: 6px; font-size: 15px;">🚀 v1.5 語法優化與教學系統大躍進</h4>
+        
         <div class="changelog-item">
-          <div class="title">🔁 每隔幾秒做一次</div>
-          <div class="desc"><code>每隔(2)</code> 只在時間到的那一幀成立，適合定時產生角色、播音效或顯示提示；遊戲暫停時，計時也會一起暫停。</div>
+          <div class="title">🎓 九堂漸進教學課程</div>
+          <div class="desc">全新「② 漸進教學」分頁，由「建立場景」到「遊戲引擎生命週期」，帶領初學者從零開始由淺入深掌握 Python 程式思維。</div>
         </div>
         <div class="changelog-item">
-          <div class="title">⏳ 倒數計時器</div>
-          <div class="desc">新增 <code>倒數()</code>、<code>時間到()</code> 與 <code>剩餘時間()</code>，可以製作起跑倒數與限時挑戰。</div>
+          <div class="title">🎮 12 款精選小遊戲庫</div>
+          <div class="desc">全新「⑤ 範例遊戲」分頁，收錄點擊變色龍、吃金幣、小狗跳躍、抓幽靈、賽車、接蘋果、乒乓球、恐龍跑酷、迷宮尋寶、神射手、UI 面板與太空巡航，隨選隨玩。</div>
         </div>
         <div class="changelog-item">
-          <div class="title">👆 點擊角色互動</div>
-          <div class="desc">使用 <code>角色.被點擊()</code> 製作打地鼠、點金幣和寵物互動，也支援手機觸控。</div>
+          <div class="title">🎬 單行平滑動作佇列</div>
+          <div class="desc"><code>角色.往右(100)</code> 與 <code>等待(0.5)</code> 自動依程式碼行數排隊播放平滑動畫，配合 <code>for</code>／<code>while</code> 迴圈能清楚看見每一步的移動過程！</div>
         </div>
         <div class="changelog-item">
-          <div class="title">📄 Scene 右鍵複製</div>
-          <div class="desc">複製角色會自動產生新變數名稱並錯開位置，大小與顏色設定也會一起保留。</div>
+          <div class="title">⌨️ 一行方向鍵玩家控制</div>
+          <div class="desc"><code>角色.使用方向鍵(速度=200)</code> 或 <code>角色.使用按鍵(...)</code>，一行完成鍵盤連續控制，搭配 <code>留在畫面內()</code> 自動鎖定螢幕邊界。</div>
         </div>
         <div class="changelog-item">
-          <div class="title">✏️ Scene 文字編輯</div>
-          <div class="desc">頂層 <code>文字()</code> 不必執行就會顯示，也能直接拖曳、放大及右鍵改色；指定變數後可用 <code>.設定內容()</code> 原地更新倒數或分數。</div>
+          <div class="title">🏆 Canvas 原生 HUD 與狀態</div>
+          <div class="desc"><code>設定分數()</code>、<code>加分()</code>、<code>設定生命()</code>、<code>扣生命()</code>、<code>開始倒數()</code> 自動在畫布左上角呈現高質感 HUD，生命歸零或時間到自動彈出結算卡片。</div>
         </div>
         <div class="changelog-item">
-          <div class="title">🧱 完整 UI 元件</div>
-          <div class="desc">新增文字、輸入框、按鈕、圖片、面板、勾選框、滑桿、進度條、對話框、選項按鈕、清單與提示框；可在 Scene 拖曳、縮放、調色、刪除並同步程式碼。</div>
+          <div class="title">💬 對話氣泡與隨機數工具</div>
+          <div class="desc"><code>角色.說("你好！", 秒數=2)</code> 自動在角色頭頂呈現對話氣泡；<code>隨機數(1, 10)</code>、<code>音效()</code> 與 <code>音樂()</code> 讓遊戲生動有趣。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🎯 事件導向回呼語法</div>
+          <div class="desc">支援 <code>碰到時</code>、<code>點擊時</code>、<code>按鍵按下時</code>、<code>倒數結束時</code> 與 <code>生命歸零時</code>，當特定事件發生時才觸發函式，程式碼結構更漂亮。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">⚡ 遊戲引擎即時生命週期</div>
+          <div class="desc">進階支援 <code>def 開始()</code> 初始化與 <code>def 更新(秒差)</code> 每幀即時運算，支援 delta time 秒差參數，打造流暢高階遊戲。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🛡️ 無窮迴圈安全守護（Loop Guard）</div>
+          <div class="desc">智慧偵測並攔截忘記累加變數的 <code>while</code> 迴圈或爆量 <code>for</code> 迴圈，徹底告別瀏覽器凍結卡死！</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">💡 兒童友善繁中錯誤指引</div>
+          <div class="desc">漏打冒號、縮排沒對齊、if 裡誤用等號 <code>=</code>、找不到變數名稱或舊版語法誤用，編輯器均提供溫柔親切的修改建議。</div>
+        </div>
+
+        <h4 style="margin: 24px 0 10px 0; color: #4caf50; border-bottom: 2px solid #e8f5e9; padding-bottom: 6px; font-size: 14px;">⏱️ v1.4 時間與互動回顧</h4>
+        <div class="changelog-item">
+          <div class="title">🔁 每隔幾秒做一次與倒數計時</div>
+          <div class="desc">新增 <code>每隔()</code>、<code>倒數()</code>、<code>時間到()</code> 與 <code>剩餘時間()</code>，可以製作起跑倒數與限時挑戰。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🧱 完整 UI 元件與 Scene 編輯</div>
+          <div class="desc">新增輸入框、按鈕、面板、勾選框、滑桿、進度條、對話框、選項按鈕與清單；可在 Scene 拖曳、縮放與調色。</div>
+        </div>
+
+        <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">🎬 v1.3 ～ v1.1 歷史更新</h4>
+        <div class="changelog-item">
+          <div class="title">🖱️ Scene 雙向同步、多實例群體碰撞與 IndexedDB</div>
+          <div class="desc">支援拖曳縮放即時回寫程式碼、同名角色群體碰撞、防連跳物理機制與大型音訊 IndexedDB 儲存。</div>
         </div>
       </div>
       <button class="pe-close">✖ 關閉</button>
