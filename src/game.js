@@ -234,13 +234,25 @@ export class GameWorld {
       if (!this.activeMovement) {
         const next = this.movementQueue.shift()
         if (!next) return
-        const distance = Math.hypot(next.dx, next.dy)
+        let targetX = next.sprite.x + next.dx
+        let targetY = next.sprite.y + next.dy
+        if (next.sprite.stayOnScreen) {
+          const maxX = Math.max(0, this.canvas.width - next.sprite.w)
+          const maxY = Math.max(0, this.canvas.height - next.sprite.h)
+          targetX = Math.max(0, Math.min(maxX, targetX))
+          targetY = Math.max(0, Math.min(maxY, targetY))
+        }
+        const dx = targetX - next.sprite.x
+        const dy = targetY - next.sprite.y
+        const distance = Math.hypot(dx, dy)
         this.activeMovement = {
           ...next,
           startX: next.sprite.x,
           startY: next.sprite.y,
-          targetX: next.sprite.x + next.dx,
-          targetY: next.sprite.y + next.dy,
+          targetX,
+          targetY,
+          dx,
+          dy,
           distance,
           travelled: 0,
         }
@@ -285,13 +297,16 @@ export class GameWorld {
     return Boolean(this.activeMovement || this.movementQueue.length)
   }
 
+  hasPendingMovementFor(sprite) {
+    return this.activeMovement?.sprite === sprite
+      || this.movementQueue.some((action) => action.sprite === sprite)
+  }
+
   updateAutonomousMovement(seconds) {
     const dt = Math.max(0, Math.min(0.1, Number(seconds) || 0))
     if (!dt) return
-    const queuedSprites = new Set(this.movementQueue.map((action) => action.sprite))
-    if (this.activeMovement) queuedSprites.add(this.activeMovement.sprite)
     for (const sprite of this.sprites) {
-      if (!sprite.visible || queuedSprites.has(sprite)) continue
+      if (!sprite.visible || this.hasPendingMovementFor(sprite)) continue
       sprite.x += (sprite.velocityX || 0) * dt
       sprite.y += (sprite.velocityY || 0) * dt
     }
@@ -328,7 +343,7 @@ export class GameWorld {
     if (!dt) return
     for (const sprite of this.sprites) {
       const speed = sprite.arrowControlSpeed || 0
-      if (!speed || !sprite.visible) {
+      if (!speed || !sprite.visible || this.hasPendingMovementFor(sprite)) {
         sprite.controlVelocityX = 0
         sprite.controlVelocityY = 0
         continue
