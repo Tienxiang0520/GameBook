@@ -117,9 +117,8 @@ function editorFocused() {
 }
 
 window.addEventListener('keydown', (e) => {
-  // 編輯器聚焦時：按鍵交給打字（空白、Tab、方向鍵都是正常編輯）
-  // 編輯器沒聚焦（遊戲執行中）：攔截空白/方向鍵並追蹤，給 按著() 用
-  if (editorFocused()) return
+  // 編輯器聚焦時或遊戲中輸入框聚焦時：按鍵交給打字
+  if (editorFocused() || (world && world.focusedInput)) return
   if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault()
   pressedKeys.add(e.key)
   if (e.key.length === 1) {
@@ -129,7 +128,7 @@ window.addEventListener('keydown', (e) => {
 })
 
 window.addEventListener('keyup', (e) => {
-  if (!editorFocused()) {
+  if (!editorFocused() && (!world || !world.focusedInput)) {
     pressedKeys.delete(e.key)
     if (e.key.length === 1) {
       pressedKeys.delete(e.key.toLowerCase())
@@ -146,6 +145,48 @@ window.addEventListener('blur', () => {
 // ── 遊戲畫面（第 6 步：世界 + 渲染）──────────
 const canvas = document.querySelector('#game-canvas')
 const world = new GameWorld(canvas)
+
+// 隱藏的 DOM input 橋接元件（支援中文 IME 組字輸入）
+const hiddenInput = document.createElement('input')
+hiddenInput.id = 'game-hidden-input'
+hiddenInput.type = 'text'
+hiddenInput.autocomplete = 'off'
+hiddenInput.autocorrect = 'off'
+hiddenInput.autocapitalize = 'off'
+hiddenInput.spellcheck = false
+hiddenInput.style.cssText = 'position:fixed;opacity:0;pointer-events:none;left:-9999px;top:-9999px;width:1px;height:1px;z-index:-1;'
+document.body.appendChild(hiddenInput)
+
+world.onInputFocus = (item) => {
+  pressedKeys.clear()
+  hiddenInput.value = item.valueText || ''
+  hiddenInput.focus()
+  hiddenInput.select()
+}
+
+world.onInputBlur = () => {
+  hiddenInput.blur()
+}
+
+hiddenInput.addEventListener('input', () => {
+  if (world.focusedInput) {
+    world.focusedInput.valueText = hiddenInput.value
+    world.render()
+  }
+})
+
+hiddenInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === 'Escape') {
+    world.blurInput()
+  }
+})
+
+hiddenInput.addEventListener('blur', () => {
+  if (world.focusedInput) {
+    world.blurInput()
+  }
+})
+
 world.render()
 const gameApi = createGameApi(world, pressedKeys)
 
@@ -203,7 +244,11 @@ window.render_game_to_text = () => JSON.stringify({
     text: item.text, x: item.x, y: item.y, size: item.size, color: item.color,
   })),
   ui: world.uiElements.filter((item) => item.visible).map((item) => ({
-    type: item.type, label: item.label, x: item.x, y: item.y, width: item.w, height: item.h,
+    type: item.type, label: item.label,
+    text: item.valueText != null ? item.valueText : item.label,
+    placeholder: item.placeholder || null,
+    focused: world.focusedInput === item,
+    x: item.x, y: item.y, width: item.w, height: item.h,
     value: item.value, checked: item.checked, selected: item.options?.[item.selectedIndex] || null,
     color: item.tintColor || '原色',
   })),
@@ -296,6 +341,7 @@ world.onRestart = () => {
 
 // 停止遊戲：回到「還沒執行」的狀態（執行/停止 兩態切換）
 function stopGame() {
+  world.blurInput()
   stopLoop()          // 停止遊戲迴圈（也會還原暫停按鈕）
   world.clearMovementQueue()
   gameApi.stop_music()   // 遊戲停了，音樂也停
@@ -432,12 +478,12 @@ canvas.addEventListener('pointermove', (event) => {
 })
 
 function releaseUiPointer(event) {
-  if (!activeUiPointer || event.pointerId !== activeUiPointer.pointerId) return
+  if (!gameActive) return
   if (event.type === 'pointerup') {
     const rect = canvas.getBoundingClientRect()
     const x = (event.clientX - rect.left) * canvas.width / rect.width
     const y = (event.clientY - rect.top) * canvas.height / rect.height
-    if (world.hitTestAt(x, y) === activeUiPointer.target) world.clickAt(x, y)
+    world.clickAt(x, y)
   }
   activeUiPointer = null
 }
@@ -1466,7 +1512,8 @@ const TUTORIAL_COMMANDS = [
 
   // ── 🎛️ UI 讀寫方法────────
   { isCategory: true, zh: '🎛️ UI 讀寫方法', en: '🎛️ UI Read & Write Methods' },
-  ['取得內容() / 設定內容("新文字")', 'get_text() / set_text("New text")', '讀取或設定文字與 UI 內容', '時間顯示.設定內容("剩下 3 秒")', 'timer.set_text("3 seconds")'],
+  ['取得內容() / 設定內容("新文字")', 'get_text() / set_text("New text")', '讀取或設定文字與 UI 輸入框內容', '名字 = 名字框.取得內容()', 'name = name_box.get_text()'],
+  ['取得焦點()', 'focus()', '讓輸入框取得鍵盤打字焦點', '名字框.取得焦點()', 'name_box.focus()'],
   ['取得數值() / 設定數值(75)', 'get_value() / set_value(75)', '讀取或設定滑桿、進度條數值', '血量條.設定數值(75)', 'health.set_value(75)'],
   ['是否勾選() / 設定勾選(True)', 'is_checked() / set_checked(True)', '讀取或設定勾選框狀態', 'if 音效開關.是否勾選():', 'if sound_option.is_checked():'],
   ['取得選項()', 'get_selected()', '讀取選項按鈕或清單目前選取的項目', '難度 = 難度選項.取得選項()', 'level = difficulty.get_selected()'],

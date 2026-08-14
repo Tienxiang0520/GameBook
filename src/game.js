@@ -75,6 +75,7 @@ export class GameWorld {
       gameOver: null,
     }
     this.restartButtonBounds = null
+    this.focusedInput = null
   }
 
   setBackgroundColor(color) {
@@ -398,6 +399,13 @@ export class GameWorld {
   }
 
   updatePlayerControls(pressedKeys, seconds) {
+    if (this.focusedInput) {
+      for (const sprite of this.sprites) {
+        sprite.controlVelocityX = 0
+        sprite.controlVelocityY = 0
+      }
+      return
+    }
     const dt = Math.max(0, Math.min(0.1, Number(seconds) || 0))
     if (!dt) return
     for (const sprite of this.sprites) {
@@ -658,16 +666,29 @@ export class GameWorld {
       sceneMeta: null,
     }
     item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
+    if (type === 'input') {
+      item.placeholder = String(label ?? '請輸入文字')
+      item.valueText = ''
+      item.取得內容 = () => item.valueText
+      item.設定內容 = (新內容) => {
+        item.valueText = String(新內容 ?? '')
+        item.label = item.valueText || item.placeholder
+        world.render()
+      }
+      item.取得焦點 = () => { world.focusInput(item) }
+      item.focus = item.取得焦點
+    } else {
+      item.取得內容 = () => item.label
+      item.設定內容 = (新內容) => {
+        item.label = String(新內容)
+        item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
+        world.render()
+      }
+    }
     item.設定位置 = (新X, 新Y) => { item.x = Number(新X); item.y = Number(新Y) }
     item.設定大小 = (新寬度, 新高度) => {
       item.w = Math.max(80, Number(新寬度))
       item.h = Math.max(36, Number(新高度 ?? 新寬度))
-    }
-    item.取得內容 = () => item.label
-    item.設定內容 = (新內容) => {
-      item.label = String(新內容)
-      item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
-      world.render()
     }
     item.取得數值 = () => item.value
     item.設定數值 = (新數值) => {
@@ -685,7 +706,11 @@ export class GameWorld {
       item.clickPending = false
       return clicked
     }
-    item.刪除 = () => { world.removeUiElement(item); world.render() }
+    item.刪除 = () => {
+      if (world.focusedInput === item) world.blurInput()
+      world.removeUiElement(item)
+      world.render()
+    }
     Object.assign(item, {
       set_position: item.設定位置, set_size: item.設定大小,
       get_text: item.取得內容, set_text: item.設定內容,
@@ -693,9 +718,29 @@ export class GameWorld {
       is_checked: item.是否勾選, set_checked: item.設定勾選, get_selected: item.取得選項,
       set_color: item.顏色, hide: item.隱藏, show: item.出現,
       clicked: item.被點擊, delete: item.刪除,
+      focus: item.取得焦點 || (() => {}),
     })
     this.uiElements.push(item)
     return item
+  }
+
+  focusInput(item) {
+    if (this.focusedInput === item) return
+    this.focusedInput = item
+    if (typeof this.onInputFocus === 'function') {
+      this.onInputFocus(item)
+    }
+    this.render()
+  }
+
+  blurInput() {
+    if (!this.focusedInput) return
+    const prev = this.focusedInput
+    this.focusedInput = null
+    if (typeof this.onInputBlur === 'function') {
+      this.onInputBlur(prev)
+    }
+    this.render()
   }
 
   removeUiElement(target) {
@@ -743,6 +788,11 @@ export class GameWorld {
       return null
     }
     const target = this.hitTestAt(x, y)
+    if (target && target.type === 'input') {
+      this.focusInput(target)
+    } else if (this.focusedInput) {
+      this.blurInput()
+    }
     if (!target) return null
     target.clickPending = true
     if (target.type === 'checkbox') target.checked = !target.checked
@@ -1068,18 +1118,75 @@ export class GameWorld {
   drawSimpleInput(item) {
     const { ctx } = this
     ctx.save()
-    ctx.fillStyle = item.tintColor || 'rgba(255, 255, 255, 0.94)'
-    if (item.tintColor) ctx.globalAlpha = 0.22
-    ctx.fillRect(item.x, item.y, item.w, item.h)
-    ctx.globalAlpha = 1
-    ctx.strokeStyle = item.tintColor || '#7d8b91'
-    ctx.lineWidth = 2
-    ctx.strokeRect(item.x, item.y, item.w, item.h)
-    ctx.fillStyle = '#7a858a'
-    ctx.font = `${Math.max(14, Math.min(22, item.h * 0.4))}px "Microsoft JhengHei", sans-serif`
-    ctx.textAlign = 'left'
+    const isFocused = this.focusedInput === item
+    const radius = 8
+
+    // Background
+    this.roundedRectPath(ctx, item.x, item.y, item.w, item.h, radius)
+    ctx.fillStyle = item.tintColor || '#ffffff'
+    ctx.fill()
+
+    // Border
+    ctx.strokeStyle = isFocused ? '#2196f3' : (item.tintColor || '#cfd8dc')
+    ctx.lineWidth = isFocused ? 2.5 : 1.5
+    ctx.stroke()
+
+    // Focus glow ring
+    if (isFocused) {
+      this.roundedRectPath(ctx, item.x - 2, item.y - 2, item.w + 4, item.h + 4, radius + 2)
+      ctx.strokeStyle = 'rgba(33, 150, 243, 0.35)'
+      ctx.lineWidth = 3
+      ctx.stroke()
+    }
+
+    // Text & Cursor
+    const fontSize = Math.max(14, Math.min(22, item.h * 0.4))
+    ctx.font = `${fontSize}px "Microsoft JhengHei", sans-serif`
     ctx.textBaseline = 'middle'
-    ctx.fillText(item.label, item.x + 12, item.y + item.h / 2, Math.max(1, item.w - 24))
+
+    const displayText = item.valueText != null && item.valueText !== '' ? item.valueText : ''
+    const showPlaceholder = !displayText && !isFocused
+    const textToShow = showPlaceholder ? (item.placeholder || item.label || '') : displayText
+
+    // Clipping area for input text
+    const paddingX = 12
+    const clipX = item.x + paddingX
+    const clipY = item.y + 4
+    const clipW = item.w - paddingX * 2
+    const clipH = item.h - 8
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(clipX, clipY, clipW, clipH)
+    ctx.clip()
+
+    const textWidth = ctx.measureText(textToShow).width
+    let textX = clipX
+    if (textWidth > clipW) {
+      textX = clipX + clipW - textWidth
+    }
+
+    ctx.fillStyle = showPlaceholder ? '#9e9e9e' : '#263238'
+    ctx.textAlign = 'left'
+    ctx.fillText(textToShow, textX, item.y + item.h / 2 + 1)
+
+    // Draw Blinking Cursor if focused
+    if (isFocused) {
+      const showCursor = Math.floor(Date.now() / 500) % 2 === 0
+      if (showCursor) {
+        const cursorX = textX + (displayText ? ctx.measureText(displayText).width : 0) + 1
+        const cursorH = fontSize * 1.1
+        const cursorY = item.y + (item.h - cursorH) / 2
+        ctx.beginPath()
+        ctx.moveTo(cursorX, cursorY)
+        ctx.lineTo(cursorX, cursorY + cursorH)
+        ctx.strokeStyle = '#2196f3'
+        ctx.lineWidth = 2
+        ctx.stroke()
+      }
+    }
+
+    ctx.restore()
     ctx.restore()
   }
 
