@@ -204,10 +204,6 @@ export function createGameApi(world, pressedKeys) {
       }
     },
 
-    remove_sprite(target) {
-      if (world.uiElements.includes(target)) world.removeUiElement(target)
-      else world.removeSprite(target)
-    },
   }
 }
 
@@ -284,18 +280,6 @@ def 時間到(名字):
 def 剩餘時間(名字):
     return __gb.countdown_remaining(名字)
 
-def 刪除(目標):
-    __gb.remove_sprite(目標)
-
-def 移除(目標):
-    __gb.remove_sprite(目標)
-
-def 消滅(目標):
-    __gb.remove_sprite(目標)
-
-def 銷毀(目標):
-    __gb.remove_sprite(目標)
-
 # English aliases (same behavior as the Chinese commands)
 background = 背景
 sprite = 角色
@@ -319,7 +303,4 @@ every = 每隔
 countdown = 倒數
 time_up = 時間到
 time_left = 剩餘時間
-delete = 刪除
-remove = 移除
-destroy = 銷毀
 `

@@ -158,11 +158,7 @@ export class GameWorld {
       sprite.clickPending = false
       return clicked
     }
-    const destroy = () => { world.removeSprite(sprite) }
-    sprite.刪除 = destroy
-    sprite.移除 = destroy
-    sprite.消滅 = destroy
-    sprite.銷毀 = destroy
+    sprite.刪除 = () => { world.removeSprite(sprite) }
     const overlaps = (other) => Boolean(
       sprite.visible && other && other !== sprite && other.visible && world.sprites.has(other) &&
       sprite.x < other.x + other.w && sprite.x + sprite.w > other.x &&
@@ -214,7 +210,7 @@ export class GameWorld {
       stay_on_screen: sprite.留在畫面內, bounce_on_edge: sprite.碰到邊緣就反彈,
       set_position: sprite.設定位置, get_x: sprite.取得X, get_y: sprite.取得Y,
       hide: sprite.隱藏, show: sprite.出現, set_color: sprite.顏色,
-      clicked: sprite.被點擊, delete: sprite.刪除, remove: sprite.移除, destroy: sprite.銷毀,
+      clicked: sprite.被點擊, delete: sprite.刪除,
       collides: sprite.碰到, collided_with: sprite.碰到哪一個,
       delete_on_collision: sprite.碰到就刪除, jump: sprite.跳,
     })
@@ -420,9 +416,13 @@ export class GameWorld {
     textItem.內容 = (新內容) => { textItem.text = String(新內容); world.render() }
     textItem.隱藏 = () => { textItem.visible = false }
     textItem.出現 = () => { textItem.visible = true }
+    textItem.刪除 = () => {
+      world.texts = world.texts.filter((item) => item !== textItem)
+      world.render()
+    }
     Object.assign(textItem, {
       set_position: textItem.設定位置, set_size: textItem.大小, set_color: textItem.顏色,
-      set_text: textItem.內容, hide: textItem.隱藏, show: textItem.出現,
+      set_text: textItem.內容, hide: textItem.隱藏, show: textItem.出現, delete: textItem.刪除,
     })
 
     // 同一句話連續出現時原地更新，避免每幀疊加（例如碰到時的提示文字）
@@ -489,11 +489,13 @@ export class GameWorld {
       item.clickPending = false
       return clicked
     }
+    item.刪除 = () => { world.removeUiElement(item); world.render() }
     Object.assign(item, {
       set_position: item.設定位置, set_size: item.大小, set_text: item.內容,
       get_value: item.數值, set_value: item.數值,
       is_checked: item.已勾選, set_checked: item.設定勾選, selected: item.選擇,
-      set_color: item.顏色, hide: item.隱藏, show: item.出現, clicked: item.被點擊,
+      set_color: item.顏色, hide: item.隱藏, show: item.出現,
+      clicked: item.被點擊, delete: item.刪除,
     })
     this.uiElements.push(item)
     return item

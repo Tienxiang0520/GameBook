@@ -351,9 +351,28 @@ function normalizeFullWidth(code) {
 }
 
 // ── 第 12 步：錯誤訊息翻譯（中文、講人話、附修法）──
+function errorText(err) {
+  const direct = [err?.message, err?.stack, err]
+    .map((value) => String(value ?? '').trim())
+    .find(Boolean)
+  if (direct) return direct
+  try {
+    // Pyodide 官方建議從 sys.last_exc 格式化跨 Python／JavaScript 邊界的例外。
+    return String(pyodide?.runPython(`
+import sys as _gb_sys
+import traceback as _gb_traceback
+"".join(_gb_traceback.format_exception(_gb_sys.last_exc)) if _gb_sys.last_exc else ""
+`) || '')
+  } catch {
+    return ''
+  }
+}
+
 function translateError(err) {
-  const msg = String((err && err.message) || err || '')
+  const msg = errorText(err)
   if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
+  if (/AttributeError/.test(msg) && /(移除|消滅|銷毀|remove|destroy)/.test(msg)) return '刪除物件現在統一使用 .刪除()；英文請使用 .delete()'
+  if (/NameError: name '(刪除|移除|消滅|銷毀|delete|remove|destroy)' is not defined/.test(msg)) return '請把物件寫在前面：金幣.刪除()；英文寫成 coin.delete()'
   let m = msg.match(/NameError: name '([^']+)' is not defined/)
   if (m) return `找不到「${m[1]}」！檢查拼字，或先建立它（例：${m[1]} = 角色("名字")）`
   m = msg.match(/unmatched '\)'/)
@@ -1102,7 +1121,7 @@ function openChangelog() {
         <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">✨ v1.1 更新回顧</h4>
         <div class="changelog-item">
           <div class="title">🗑️ 新增「刪除物件」指令</div>
-          <div class="desc">支援 <code>金幣.刪除()</code> 或 <code>刪除(金幣)</code>！同時支援 <code>移除</code>、<code>消滅</code>、<code>銷毀</code> 等同義詞。</div>
+          <div class="desc">v1.1 首次加入刪除能力；v1.5 已統一為 <code>金幣.刪除()</code>，英文使用 <code>coin.delete()</code>。</div>
         </div>
         <div class="changelog-item">
           <div class="title">⌨️ 鍵盤大小寫與英文別名全通</div>
@@ -1414,7 +1433,7 @@ const TUTORIAL_COMMANDS = [
   ['已勾選() / 設定勾選(True)', 'is_checked() / set_checked(True)', '讀取或設定勾選框', '音效開關.設定勾選(True)', 'sound_option.set_checked(True)'],
   ['選擇()', 'selected()', '讀取選項或清單目前項目', '難度 = 難度選項.選擇()', 'level = difficulty.selected()'],
   ['隱藏() / 出現()', 'hide() / show()', '隱藏或顯示角色、文字、UI', '金幣.隱藏()', 'coin.hide()'],
-  ['刪除() / 刪除(目標)', 'delete() / delete(target)', '刪除角色或 UI', '金幣.刪除()', 'coin.delete()'],
+  ['刪除()', 'delete()', '刪除角色、文字或 UI', '金幣.刪除()', 'coin.delete()'],
 ]
 
 function openTutorial() {
