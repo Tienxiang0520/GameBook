@@ -45,3 +45,22 @@ test('translateError recognizes unknown variable name', () => {
   const nameErr = new Error("NameError: name '小鳥' is not defined")
   assert.equal(translateError(nameErr), '找不到「小鳥」！檢查拼字，或先建立它（例：小鳥 = 角色("名字")）')
 })
+
+test('translateError recognizes NoneType or deleted sprite error', () => {
+  const noneErr = new Error("AttributeError: 'NoneType' object has no attribute '往右'")
+  assert.equal(translateError(noneErr), '這個角色可能不存在或已經被刪除了！請檢查是否有先建立角色，或變數名稱是否打錯。')
+})
+
+test('translateError recognizes getter misuse', () => {
+  const getErr = new Error("TypeError: 取得內容() takes 0 positional arguments but 1 was given")
+  assert.equal(translateError(getErr), '取得方法不能傳入參數！如果要修改請改用 設定內容() 或 設定數值()')
+})
+
+test('translateError recognizes invalid speed or missing keys', () => {
+  const speedErr = new Error("ValueError: 速度必須是數字")
+  assert.equal(translateError(speedErr), '速度必須是數字，例如：貓.使用方向鍵(速度=180)')
+
+  const keyErr = new Error("ValueError: 使用按鍵() 缺少必要參數")
+  assert.equal(translateError(keyErr), '自訂按鍵需傳入左、右、上、下四個按鍵，例如：貓.使用按鍵("a", "d", "w", "s", 速度=180)')
+})
+

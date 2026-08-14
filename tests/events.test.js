@@ -198,3 +198,50 @@ assert events_fired == ["mole_hit", "btn_clicked", "timer_ended"], f"fired: {eve
   assert.equal(result.status, 0, result.stderr)
 })
 
+test('python sprite wrapper unwrap and lifecycle update with dt parameter', () => {
+  const runnerScript = `
+class MockGB:
+    def add_sprite(self, *args, **kwargs):
+        class S:
+            def __init__(self):
+                self.x = 100
+                self.y = 200
+            def 碰到(self, target):
+                # Verify raw unwrap: target should be S instance, not _GbSpriteWrapper
+                return not hasattr(target, '_raw')
+            def 碰到就刪除(self, target):
+                assert not hasattr(target, '_raw')
+            def 碰到哪一個(self, name):
+                return S()
+        return S()
+
+__gb = MockGB()
+
+${PYTHON_BOOTSTRAP}
+
+貓 = 角色("貓", x=100, y=200)
+金幣 = 角色("金幣", x=100, y=200)
+
+assert 貓.碰到(金幣) == True
+貓.碰到就刪除(金幣)
+碰到物 = 貓.碰到哪一個("金幣")
+assert isinstance(碰到物, _GbSpriteWrapper)
+
+# Test lifecycle update with dt parameter
+updates = []
+def 更新(秒差):
+    updates.append(秒差)
+
+_gb_call_lifecycle_update(0.016)
+assert len(updates) == 1
+assert abs(updates[0] - 0.016) < 0.0001
+`
+  const result = spawnSync('python', ['-c', runnerScript], {
+    encoding: 'utf-8',
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+    timeout: 3000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+

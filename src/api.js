@@ -295,20 +295,47 @@ def _gb_register_cb(fn):
     return cb_id
 
 def _gb_trigger_cb(cb_id, *args):
-    if cb_id in _gb_callbacks:
-        fn = _gb_callbacks[cb_id]
-        if fn:
-            wrapped_args = [_GbSpriteWrapper(a) if str(type(a)).find('JsProxy') != -1 else a for a in args]
+    cb = _gb_callbacks.get(cb_id)
+    if cb:
+        wrapped_args = [
+            _GbSpriteWrapper(a) if hasattr(a, 'x') and hasattr(a, 'y') and not isinstance(a, _GbSpriteWrapper) else a
+            for a in args
+        ]
+        try:
+            import inspect
+            sig = inspect.signature(cb)
+            param_count = len(sig.parameters)
+            if param_count == 0:
+                cb()
+            else:
+                cb(*wrapped_args[:param_count])
+        except Exception as e:
             try:
-                sig = _gb_inspect.signature(fn)
-                if len(sig.parameters) == 0:
-                    fn()
-                else:
-                    fn(*wrapped_args)
-            except Exception as e:
+                cb(*wrapped_args)
+            except TypeError:
+                cb()
+            except Exception as e2:
                 import traceback
                 print("CALLBACK ERROR:", traceback.format_exc())
-                raise e
+                raise e2
+
+def _gb_call_lifecycle_update(dt):
+    update_fn = globals().get('更新') or globals().get('update')
+    if update_fn:
+        try:
+            import inspect
+            sig = inspect.signature(update_fn)
+            if len(sig.parameters) == 0:
+                update_fn()
+            else:
+                update_fn(dt)
+        except Exception as e:
+            try:
+                update_fn(dt)
+            except TypeError:
+                update_fn()
+            except Exception as e2:
+                raise e2
 
 def _gb_clear_callbacks():
     global _gb_callbacks, _gb_cb_counter
@@ -329,6 +356,21 @@ class _GbSpriteWrapper:
         return self._raw == getattr(other, '_raw', other)
     def __hash__(self):
         return hash(self._raw)
+    def 碰到(self, other):
+        _target_raw = getattr(other, '_raw', other)
+        return bool(self._raw.碰到(_target_raw))
+    def collides(self, other):
+        return self.碰到(other)
+    def 碰到哪一個(self, name):
+        res = self._raw.碰到哪一個(name)
+        return _GbSpriteWrapper(res) if res is not None else None
+    def collided_with(self, name):
+        return self.碰到哪一個(name)
+    def 碰到就刪除(self, other):
+        _target_raw = getattr(other, '_raw', other)
+        self._raw.碰到就刪除(_target_raw)
+    def delete_on_collision(self, other):
+        self.碰到就刪除(other)
     def 碰到時(self, target, callback):
         _target_raw = getattr(target, '_raw', target)
         _cb_id = _gb_register_cb(callback)

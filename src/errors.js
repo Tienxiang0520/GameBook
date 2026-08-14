@@ -29,6 +29,8 @@ export function translateError(err, pyodide = null) {
   if (/扣生命\(\) 的數量必須是 0 或正整數/.test(msg)) return '扣生命() 的數量必須是 0 或正整數，例如：扣生命(1)'
   if (/說\(\) 的秒數必須是 0 或正數/.test(msg)) return '說() 的秒數必須是 0 或正數，例如：貓.說("你好！", 秒數=2)'
   if (/隨機數\(\) 的範圍必須/.test(msg)) return '隨機數() 的範圍必須是數字，例如：隨機數(1, 10)'
+  if (/速度必須是數字|speed must be a number/.test(msg)) return '速度必須是數字，例如：貓.使用方向鍵(速度=180)'
+  if (/使用按鍵.*缺少|use_keys.*missing/.test(msg)) return '自訂按鍵需傳入左、右、上、下四個按鍵，例如：貓.使用按鍵("a", "d", "w", "s", 速度=180)'
 
   // v1.4 舊版遷移提示
   if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
@@ -38,6 +40,16 @@ export function translateError(err, pyodide = null) {
   if (/AttributeError:[\s\S]*selected/.test(msg)) return '英文選項讀取語法已改成 .get_selected()，例如：level = difficulty.get_selected()'
   if (/AttributeError/.test(msg) && /(移除|消滅|銷毀|remove|destroy)/.test(msg)) return '刪除物件現在統一使用 .刪除()；英文請使用 .delete()'
   if (/NameError: name '(刪除|移除|消滅|銷毀|delete|remove|destroy)' is not defined/.test(msg)) return '請把物件寫在前面：金幣.刪除()；英文寫成 coin.delete()'
+
+  // 取得/設定方法誤用
+  if (/takes 0 positional arguments but 1 was given/.test(msg) && /(取得|get_)/.test(msg)) {
+    return '取得方法不能傳入參數！如果要修改請改用 設定內容() 或 設定數值()'
+  }
+
+  // 對 None / 已刪除物件操作
+  if (/AttributeError: 'NoneType' object has no attribute/.test(msg)) {
+    return '這個角色可能不存在或已經被刪除了！請檢查是否有先建立角色，或變數名稱是否打錯。'
+  }
 
   // 冒號缺失
   if (/SyntaxError: expected ':'/.test(msg) || (/SyntaxError/.test(msg) && /(expected ':'|缺少冒號)/.test(msg))) {
