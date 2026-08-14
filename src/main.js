@@ -373,6 +373,7 @@ function translateError(err) {
   if (/AttributeError: .* has no attribute 'is_clicked'/.test(msg)) return '英文點擊語法已改成 .clicked()，例如：if start.clicked():'
   if (/AttributeError:[\s\S]*(內容|數值|選擇)/.test(msg)) return 'v1.5 已拆分 UI 讀寫語法：使用 .取得內容()／.設定內容()、.取得數值()／.設定數值() 或 .取得選項()'
   if (/AttributeError:[\s\S]*已勾選/.test(msg)) return '中文勾選狀態語法已改成 .是否勾選()，例如：if 音效開關.是否勾選():'
+  if (/AttributeError:\s*大小\s*$/m.test(msg) || /has no attribute ['"]大小['"]/.test(msg)) return '中文大小設定語法已改成 .設定大小()，例如：按鈕元件.設定大小(200, 60)'
   if (/AttributeError:[\s\S]*selected/.test(msg)) return '英文選項讀取語法已改成 .get_selected()，例如：level = difficulty.get_selected()'
   if (/AttributeError/.test(msg) && /(移除|消滅|銷毀|remove|destroy)/.test(msg)) return '刪除物件現在統一使用 .刪除()；英文請使用 .delete()'
   if (/NameError: name '(刪除|移除|消滅|銷毀|delete|remove|destroy)' is not defined/.test(msg)) return '請把物件寫在前面：金幣.刪除()；英文寫成 coin.delete()'
@@ -385,7 +386,7 @@ function translateError(err) {
   if (/was never closed|unexpected EOF|unmatched '\('/.test(msg)) return '括號沒關起來！每個 ( 都要有一個對應的 )'
   if (/IndentationError/.test(msg)) return '縮排怪怪的！if 和 def 下面的程式要往前空 4 格'
   m = msg.match(/AttributeError: '([^']+)' object has no attribute '([^']+)'/)
-  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個、碰到就刪除；文字與 UI 可用：取得內容、設定內容、取得數值、設定數值、取得選項、是否勾選、設定勾選、設定位置、大小、顏色、隱藏、出現、刪除`
+  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個、碰到就刪除；文字與 UI 可用：取得內容、設定內容、取得數值、設定數值、取得選項、是否勾選、設定勾選、設定位置、設定大小、顏色、隱藏、出現、刪除`
   m = msg.match(/TypeError: '([^']+)' object is not callable/)
   if (m) return `「${m[1]}」不是可以呼叫的函式，檢查是不是少打了括號`
   if (/SyntaxError/.test(msg)) return '寫法有點不對。檢查：是不是打到全形符號（（），，）？還是少了冒號（:）？'
@@ -1414,7 +1415,7 @@ const TUTORIAL_COMMANDS = [
   ['按著("→")', 'key_down("right")', '檢查鍵盤是否按住', 'if 按著("空白"): 貓.跳()', 'if key_down("space"): cat.jump()'],
   ['使用方向鍵(速度=180)', 'use_arrow_keys(speed=180)', '一行啟用方向鍵控制，不需要 def 更新()', '貓.使用方向鍵(速度=180)', 'cat.use_arrow_keys(speed=180)'],
   ['使用按鍵("a", "d", "w", "s", 速度=180)', 'use_keys("a", "d", "w", "s", speed=180)', '自訂左、右、上、下四個控制鍵', '貓.使用按鍵("a", "d", "w", "s", 速度=180)', 'cat.use_keys("a", "d", "w", "s", speed=180)'],
-  ['持續往右(速度=50)', 'keep_moving_right(speed=50)', '讓角色沿一個方向持續自行移動', '雲.持續往左(速度=50)', 'cloud.keep_moving_left(speed=50)'],
+  ['持續往右 / 持續往左 / 持續往上 / 持續往下', 'keep_moving_right / keep_moving_left / keep_moving_up / keep_moving_down', '讓角色沿一個方向持續自行移動', '雲.持續往左(速度=50)', 'cloud.keep_moving_left(speed=50)'],
   ['停止移動()', 'stop_moving()', '停止角色的自主持續移動', '雲.停止移動()', 'cloud.stop_moving()'],
   ['留在畫面內()', 'stay_on_screen()', '阻止角色離開遊戲畫面', '貓.留在畫面內()', 'cat.stay_on_screen()'],
   ['碰到邊緣就反彈()', 'bounce_on_edge()', '移動或鍵盤控制碰到邊緣時反向', '球.碰到邊緣就反彈()', 'ball.bounce_on_edge()'],
@@ -1422,7 +1423,7 @@ const TUTORIAL_COMMANDS = [
   ['倒數("開始", 3)', 'countdown("start", 3)', '啟動有名字的倒數', '倒數("關卡", 30)', 'countdown("level", 30)'],
   ['時間到("開始")', 'time_up("start")', '倒數結束時只成立一次', 'if 時間到("開始"): 文字("出發！")', 'if time_up("start"): text("Go!")'],
   ['剩餘時間("開始")', 'time_left("start")', '取得剩餘秒數', '秒數 = 剩餘時間("關卡")', 'seconds = time_left("level")'],
-  ['def 更新():', 'def update():', '每一幀重複執行；下一行縮排 4 格', 'def 更新():\n    貓.往右(1)', 'def update():\n    cat.move_right(1)'],
+  ['def 更新():', 'def update():', '進階：遊戲引擎每一幀呼叫的更新生命週期', 'def 更新():\n    貓.往右(1)', 'def update():\n    cat.move_right(1)'],
   ['往右 / 往左 / 往上 / 往下', 'move_right / move_left / move_up / move_down', '讓角色移動', '貓.往右(5)', 'cat.move_right(5)'],
   ['跳(高度)', 'jump(height)', '讓角色跳躍', '貓.跳(80)', 'cat.jump(80)'],
   ['碰到(其他)', 'collides(other)', '檢查角色碰撞，固定回傳 True／False', '貓.碰到(金幣)', 'cat.collides(coin)'],
@@ -1431,7 +1432,7 @@ const TUTORIAL_COMMANDS = [
   ['被點擊()', 'clicked()', '完成一次點擊後回傳一次 True', '開始鈕.被點擊()', 'start.clicked()'],
   ['設定位置(x, y)', 'set_position(x, y)', '設定角色、文字或 UI 的位置', '貓.設定位置(100, 200)', 'cat.set_position(100, 200)'],
   ['取得X() / 取得Y()', 'get_x() / get_y()', '取得角色現在的座標', 'x = 貓.取得X()', 'x = cat.get_x()'],
-  ['大小(寬, 高)', 'set_size(width, height)', '設定文字大小或 UI 寬高', '按鈕元件.大小(200, 60)', 'start.set_size(200, 60)'],
+  ['設定大小(寬, 高)', 'set_size(width, height)', '設定文字大小或 UI 寬高', '按鈕元件.設定大小(200, 60)', 'start.set_size(200, 60)'],
   ['顏色("紅色")', 'set_color("red")', '改變角色、文字或 UI 顏色', '貓.顏色("#ef5350")', 'cat.set_color("#ef5350")'],
   ['取得內容() / 設定內容("新文字")', 'get_text() / set_text("New text")', '讀取或設定文字與 UI 內容', '時間顯示.設定內容("剩下 3 秒")', 'timer.set_text("3 seconds")'],
   ['取得數值() / 設定數值(75)', 'get_value() / set_value(75)', '讀取或設定滑桿、進度條數值', '血量條.設定數值(75)', 'health.set_value(75)'],

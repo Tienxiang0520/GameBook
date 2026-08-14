@@ -415,7 +415,7 @@ export class GameWorld {
       sceneMeta: null,
     }
     textItem.設定位置 = (新X, 新Y) => { textItem.x = Number(新X); textItem.y = Number(新Y) }
-    textItem.大小 = (新大小) => { textItem.size = Math.max(12, Math.min(120, Number(新大小))) }
+    textItem.設定大小 = (新大小) => { textItem.size = Math.max(12, Math.min(120, Number(新大小))) }
     textItem.顏色 = (新顏色 = '黑色') => { textItem.color = normalizeTint(新顏色) || '#333333'; world.render() }
     textItem.取得內容 = () => textItem.text
     textItem.設定內容 = (新內容) => { textItem.text = String(新內容); world.render() }
@@ -426,7 +426,7 @@ export class GameWorld {
       world.render()
     }
     Object.assign(textItem, {
-      set_position: textItem.設定位置, set_size: textItem.大小, set_color: textItem.顏色,
+      set_position: textItem.設定位置, set_size: textItem.設定大小, set_color: textItem.顏色,
       get_text: textItem.取得內容, set_text: textItem.設定內容,
       hide: textItem.隱藏, show: textItem.出現, delete: textItem.刪除,
     })
@@ -467,7 +467,7 @@ export class GameWorld {
     }
     item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
     item.設定位置 = (新X, 新Y) => { item.x = Number(新X); item.y = Number(新Y) }
-    item.大小 = (新寬度, 新高度) => {
+    item.設定大小 = (新寬度, 新高度) => {
       item.w = Math.max(80, Number(新寬度))
       item.h = Math.max(36, Number(新高度 ?? 新寬度))
     }
@@ -495,7 +495,7 @@ export class GameWorld {
     }
     item.刪除 = () => { world.removeUiElement(item); world.render() }
     Object.assign(item, {
-      set_position: item.設定位置, set_size: item.大小,
+      set_position: item.設定位置, set_size: item.設定大小,
       get_text: item.取得內容, set_text: item.設定內容,
       get_value: item.取得數值, set_value: item.設定數值,
       is_checked: item.是否勾選, set_checked: item.設定勾選, get_selected: item.取得選項,
