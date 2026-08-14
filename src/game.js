@@ -480,7 +480,7 @@ export class GameWorld {
       world.render()
       return item.value
     }
-    item.已勾選 = () => item.checked
+    item.是否勾選 = () => item.checked
     item.設定勾選 = (狀態 = true) => { item.checked = Boolean(狀態); world.render() }
     item.取得選項 = () => item.options[item.selectedIndex] || item.label
     item.顏色 = (顏色 = '原色') => { item.tintColor = normalizeTint(顏色); world.render() }
@@ -496,7 +496,7 @@ export class GameWorld {
       set_position: item.設定位置, set_size: item.大小,
       get_text: item.取得內容, set_text: item.設定內容,
       get_value: item.取得數值, set_value: item.設定數值,
-      is_checked: item.已勾選, set_checked: item.設定勾選, get_selected: item.取得選項,
+      is_checked: item.是否勾選, set_checked: item.設定勾選, get_selected: item.取得選項,
       set_color: item.顏色, hide: item.隱藏, show: item.出現,
       clicked: item.被點擊, delete: item.刪除,
     })
