@@ -176,7 +176,11 @@ export class GameWorld {
     }
     // 基礎判斷固定回傳布林值；需要取得角色時使用「碰到哪一個」。
     sprite.碰到 = (其他) => Boolean(findCollision(其他))
-    sprite.碰到哪一個 = (名稱) => typeof 名稱 === 'string' ? findCollision(名稱) : null
+    // Pyodide 0.28+ 將 JavaScript null 保留為 jsnull；undefined 才會成為 Python None。
+    sprite.碰到哪一個 = (名稱) => {
+      const collided = typeof 名稱 === 'string' ? findCollision(名稱) : null
+      return collided || undefined
+    }
     sprite.碰到就刪除 = (其他) => { world.addCollisionDeleteRule(sprite, 其他) }
     sprite.跳 = (高度 = 40) => {
       if (sprite.isJumping) return // 防連跳：還在空中時不能再跳
@@ -472,13 +476,11 @@ export class GameWorld {
       item.label = String(新內容)
       item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
       world.render()
-      return item.label
     }
     item.取得數值 = () => item.value
     item.設定數值 = (新數值) => {
       item.value = Math.max(0, Math.min(100, Number(新數值)))
       world.render()
-      return item.value
     }
     item.是否勾選 = () => item.checked
     item.設定勾選 = (狀態 = true) => { item.checked = Boolean(狀態); world.render() }
