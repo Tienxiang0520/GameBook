@@ -147,7 +147,7 @@ export function openPixelEditor({ onSaved } = {}) {
     drawGrid()
   })
 
-  overlay.querySelector('.pe-save').addEventListener('click', () => {
+  overlay.querySelector('.pe-save').addEventListener('click', async () => {
     const name = nameInput.value.trim() || '我的畫'
     const off = document.createElement('canvas')
     off.width = n
@@ -163,7 +163,7 @@ export function openPixelEditor({ onSaved } = {}) {
       }
     }
     const dataUrl = off.toDataURL('image/png')
-    const ok = addUploadedAsset(name + '.png', dataUrl)
+    const ok = await addUploadedAsset(name + '.png', dataUrl)
     overlay.remove()
     if (onSaved) onSaved()
     if (!ok) {

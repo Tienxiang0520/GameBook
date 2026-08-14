@@ -1,8 +1,10 @@
 import { EditorView, basicSetup } from 'codemirror'
 import { python } from '@codemirror/lang-python'
 import { indentUnit } from '@codemirror/language'
-import { keymap } from '@codemirror/view'
+import { Decoration, keymap } from '@codemirror/view'
+import { StateEffect, StateField } from '@codemirror/state'
 import { indentWithTab } from '@codemirror/commands'
+import { inject } from '@vercel/analytics'
 import { loadPyodide } from 'pyodide'
 import { GameWorld } from './game.js'
 import { createGameApi, PYTHON_BOOTSTRAP } from './api.js'
@@ -12,26 +14,51 @@ import {
   loadFolderAssets,
   getAssetList,
   addUploadedAsset,
+  updateUploadedAssetCategory,
   removeUploadedAsset,
   isUploadedAsset,
   fileToDataUrl,
   baseName,
 } from './assets.js'
 import { openPixelEditor } from './pixeleditor.js'
+import { SceneController, createUniqueVariable, parseScene, sceneInsertPosition } from './scene.js'
 import './style.css'
+
+inject()
 
 // ── 初始範例程式（孩子打開就看到的第一支程式）──────────
 const SAMPLE_CODE = `背景("草原")
-貓 = 角色("貓咪", 100, 100)
+貓 = 角色("貓", 100, 100, 32)
 
-def 更新():
-    if 按著("→"):
-        貓.往右(10)
+貓.使用方向鍵(速度=180)
 `
 
 // ── 程式碼編輯器 ───────────────────────────
 const SAVE_KEY = 'gamebook:editor'
 let saveTimer = null
+let sceneTimer = null
+let sceneController = null
+
+const setSceneCodeHighlight = StateEffect.define()
+const sceneCodeHighlightField = StateField.define({
+  create() {
+    return Decoration.none
+  },
+  update(highlights, transaction) {
+    highlights = highlights.map(transaction.changes)
+    for (const effect of transaction.effects) {
+      if (!effect.is(setSceneCodeHighlight)) continue
+      const decorations = effect.value.map((position) =>
+        Decoration.line({ class: 'cm-scene-code-highlight' }).range(position)
+      )
+      highlights = Decoration.set(decorations, true)
+    }
+    return highlights
+  },
+  provide(field) {
+    return EditorView.decorations.from(field)
+  },
+})
 
 function saveEditorNow() {
   try {
@@ -47,6 +74,12 @@ function scheduleAutosave() {
   saveTimer = setTimeout(saveEditorNow, 800)
 }
 
+function scheduleSceneRefresh() {
+  if (!sceneController || !sceneController.active) return
+  clearTimeout(sceneTimer)
+  sceneTimer = setTimeout(() => sceneController.refresh(), 180)
+}
+
 const editor = new EditorView({
   parent: document.querySelector('#editor'),
   extensions: [
@@ -54,9 +87,17 @@ const editor = new EditorView({
     python(),
     keymap.of([indentWithTab]),   // Tab = 縮排
     indentUnit.of('    '),        // Python 慣用 4 空格縮排
+    sceneCodeHighlightField,
     EditorView.lineWrapping,
+    EditorView.theme({
+      '&': { height: '100%' },
+      '.cm-scroller': { overflow: 'auto' },
+    }),
     EditorView.updateListener.of((update) => {
-      if (update.docChanged) scheduleAutosave()
+      if (update.docChanged) {
+        scheduleAutosave()
+        scheduleSceneRefresh()
+      }
     }),
   ],
   doc: SAMPLE_CODE,
@@ -108,8 +149,73 @@ const world = new GameWorld(canvas)
 world.render()
 const gameApi = createGameApi(world, pressedKeys)
 
+function highlightSceneCode(ranges, scroll = true) {
+  const doc = editor.state.doc
+  const positions = new Set()
+  for (const range of ranges || []) {
+    const from = Math.max(0, Math.min(doc.length, range.from ?? 0))
+    const to = Math.max(from, Math.min(doc.length, range.to ?? from))
+    let line = doc.lineAt(from)
+    while (true) {
+      positions.add(line.from)
+      if (line.to >= to || line.number >= doc.lines) break
+      line = doc.line(line.number + 1)
+    }
+  }
+  const sorted = [...positions].sort((a, b) => a - b)
+  const effects = [setSceneCodeHighlight.of(sorted)]
+  if (scroll && sorted.length) effects.push(EditorView.scrollIntoView(sorted[0], { y: 'center' }))
+  editor.dispatch({ effects })
+}
+
+sceneController = new SceneController({
+  canvas,
+  world,
+  getCode: () => editor.state.doc.toString(),
+  replaceRange: (from, to, insert) => {
+    editor.dispatch({ changes: { from, to, insert } })
+  },
+  replaceChanges: (changes) => {
+    editor.dispatch({ changes })
+  },
+  showMessage,
+  onSelectionChange: highlightSceneCode,
+})
+
 // Debug 視窗：你在瀏覽器按 F12 就能測試（例：window.__gamebook.world.addSprite('貓', null, 100, 100); window.__gamebook.world.render()）
 window.__gamebook = { world, editor, gameApi, exportGame, importGame, getAssetList }
+window.render_game_to_text = () => JSON.stringify({
+  coordinateSystem: 'origin top-left; x right; y down; canvas 640x480',
+  mode: sceneController.active ? 'scene' : 'game',
+  background: world.background.image ? 'image' : world.background.color,
+  sprites: [...world.sprites].filter((item) => item.visible).map((item) => ({
+    name: item.name, x: item.x, y: item.y, width: item.w, height: item.h,
+    arrowControlSpeed: item.arrowControlSpeed || 0,
+    controlKeys: item.controlKeys,
+    velocity: {
+      x: (item.velocityX || 0) + (item.controlVelocityX || 0),
+      y: (item.velocityY || 0) + (item.controlVelocityY || 0),
+    },
+    boundary: item.bounceOnEdge ? 'bounce' : (item.stayOnScreen ? 'stay' : null),
+  })),
+  texts: world.texts.filter((item) => item.visible).map((item) => ({
+    text: item.text, x: item.x, y: item.y, size: item.size, color: item.color,
+  })),
+  ui: world.uiElements.filter((item) => item.visible).map((item) => ({
+    type: item.type, label: item.label, x: item.x, y: item.y, width: item.w, height: item.h,
+    value: item.value, checked: item.checked, selected: item.options?.[item.selectedIndex] || null,
+    color: item.tintColor || '原色',
+  })),
+  movement: world.movementState(),
+})
+window.advanceTime = (milliseconds = 1000 / 60) => {
+  world.updateMovementQueue(Number(milliseconds) / 1000)
+  world.updateAutonomousMovement(Number(milliseconds) / 1000)
+  world.updatePlayerControls(pressedKeys, Number(milliseconds) / 1000)
+  world.updateBoundaries()
+  world.render()
+  if (sceneController.active) world.renderSelection(sceneController.selected)
+}
 
 // ── 工具列按鈕（Pyodide 尚未接上，先做佔位）──────
 const btnRun = document.querySelector('#btn-run')
@@ -154,9 +260,11 @@ btnRun.addEventListener('click', async () => {
     return
   }
   const code = normalizeFullWidth(editor.state.doc.toString())
+  sceneController.setActive(false)
   try {
     clearGlobals()
     world.clear()   // 每次執行從乾淨的世界開始
+    gameApi.reset_runtime()
     gameApi.stop_music()   // 舊的音樂不帶進新的一局
     pyodide.globals.set('__gb', gameApi)   // 讓 Python 端可以呼叫 JS
     await pyodide.runPythonAsync(PYTHON_BOOTSTRAP)   // 註冊中文指令
@@ -171,17 +279,23 @@ btnRun.addEventListener('click', async () => {
     showMessage('✅ 執行完畢')
   } catch (err) {
     showMessage('⚠️ ' + translateError(err))
+    sceneController.setActive(true)
+    sceneController.refresh()
   }
 })
 
 // 停止遊戲：回到「還沒執行」的狀態（執行/停止 兩態切換）
 function stopGame() {
   stopLoop()          // 停止遊戲迴圈（也會還原暫停按鈕）
+  world.clearMovementQueue()
   gameApi.stop_music()   // 遊戲停了，音樂也停
+  gameApi.reset_runtime()
   gameActive = false
   btnRun.textContent = '▶ 執行'
   btnRun.title = '執行'
   btnRun.classList.remove('running')
+  sceneController.setActive(true)
+  sceneController.refresh()
 }
 
 // 每次執行前清掉上次的變數，避免殘留（保留 builtins）
@@ -245,7 +359,7 @@ function translateError(err) {
   if (/was never closed|unexpected EOF|unmatched '\('/.test(msg)) return '括號沒關起來！每個 ( 都要有一個對應的 )'
   if (/IndentationError/.test(msg)) return '縮排怪怪的！if 和 def 下面的程式要往前空 4 格'
   m = msg.match(/AttributeError: '([^']+)' object has no attribute '([^']+)'/)
-  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！可用：往右、往左、往上、往下、跳、隱藏、出現、刪除、移除、位置、碰到`
+  if (m) return `「${m[1]}」沒有「${m[2]}」這個功能！角色可用：往右、往左、往上、往下、持續往右、持續往左、持續往上、持續往下、停止移動、使用方向鍵、使用按鍵、留在畫面內、碰到邊緣就反彈、設定位置、取得X、取得Y、跳、顏色、被點擊、隱藏、出現、刪除、碰到、碰到哪一個；文字與 UI 可用：設定位置、大小、顏色、隱藏、出現`
   m = msg.match(/TypeError: '([^']+)' object is not callable/)
   if (m) return `「${m[1]}」不是可以呼叫的函式，檢查是不是少打了括號`
   if (/SyntaxError/.test(msg)) return '寫法有點不對。檢查：是不是打到全形符號（（），，）？還是少了冒號（:）？'
@@ -258,9 +372,36 @@ let loopRafId = 0
 let lastTick = 0
 let updating = false
 let gameActive = false   // 遊戲是否執行中（執行按鈕的兩態切換）
+let activeUiPointer = null
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (!gameActive || event.button !== 0) return
+  const rect = canvas.getBoundingClientRect()
+  const x = (event.clientX - rect.left) * canvas.width / rect.width
+  const y = (event.clientY - rect.top) * canvas.height / rect.height
+  const target = world.clickAt(x, y)
+  if (target?.type === 'slider') {
+    activeUiPointer = { pointerId: event.pointerId, target }
+    canvas.setPointerCapture(event.pointerId)
+  }
+})
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!gameActive || !activeUiPointer || event.pointerId !== activeUiPointer.pointerId) return
+  const rect = canvas.getBoundingClientRect()
+  const x = (event.clientX - rect.left) * canvas.width / rect.width
+  world.dragUiAt(activeUiPointer.target, x)
+})
+
+function releaseUiPointer(event) {
+  if (activeUiPointer && event.pointerId === activeUiPointer.pointerId) activeUiPointer = null
+}
+
+canvas.addEventListener('pointerup', releaseUiPointer)
+canvas.addEventListener('pointercancel', releaseUiPointer)
 
 function fpsInterval() {
-  const fps = getSettings().fps || 60
+  const fps = getSettings().fps || 30
   return Math.max(1, 1000 / fps)
 }
 
@@ -274,13 +415,18 @@ function startLoop() {
     if (!loopRunning) return
     const interval = fpsInterval()
     if (now - lastTick >= interval && !updating) {
+      const elapsed = Math.min(100, now - lastTick)
       lastTick = now - (now - lastTick) % interval
       updating = true
       try {
+        world.updateMovementQueue(elapsed / 1000)
+        world.updateAutonomousMovement(elapsed / 1000)
+        world.updatePlayerControls(pressedKeys, elapsed / 1000)
+        world.updateBoundaries()
         // 呼叫 Python 的 更新()（沒定義就略過）
-        const hasUpdate = pyodide.runPython(`'更新' in globals()`)
-        if (hasUpdate) {
-          await pyodide.runPythonAsync('更新()')
+        const updateName = pyodide.runPython(`'更新' if '更新' in globals() else ('update' if 'update' in globals() else '')`)
+        if (updateName && !world.hasPendingMovement()) {
+          await pyodide.runPythonAsync(`${updateName}()`)
         }
         world.render()
       } catch (err) {
@@ -305,9 +451,11 @@ function stopLoop() {
 btnPause.addEventListener('click', () => {
   if (loopRunning) {
     loopRunning = false
+    gameApi.pause_runtime()
     btnPause.textContent = '▶ 繼續'
   } else {
     btnPause.textContent = '⏸ 暫停'
+    gameApi.resume_runtime()
     startLoop()
   }
 })
@@ -316,12 +464,31 @@ btnPause.addEventListener('click', () => {
 const assetPanel = document.querySelector('#asset-panel')
 const assetListEl = document.querySelector('#asset-list')
 const btnAssets = document.querySelector('#btn-assets')
+const uiPanel = document.querySelector('#ui-panel')
+const btnUi = document.querySelector('#btn-ui')
+const uiLabel = document.querySelector('#ui-label')
 const btnUpload = document.querySelector('#btn-upload')
 const fileUpload = document.querySelector('#file-upload')
 
 btnAssets.addEventListener('click', () => {
   assetPanel.hidden = !assetPanel.hidden
-  if (!assetPanel.hidden) renderAssetList()
+  if (!assetPanel.hidden) {
+    uiPanel.hidden = true
+    renderAssetList()
+  }
+})
+
+btnUi.addEventListener('click', () => {
+  uiPanel.hidden = !uiPanel.hidden
+  if (!uiPanel.hidden) {
+    assetPanel.hidden = true
+    uiLabel.focus()
+    uiLabel.select()
+  }
+})
+
+document.querySelectorAll('[data-ui-type]').forEach((button) => {
+  button.addEventListener('click', () => addUiFromPanel(button.dataset.uiType))
 })
 
 // 素材右鍵選單
@@ -334,7 +501,7 @@ document.addEventListener('click', () => {
   assetContextMenu.hidden = true
 })
 
-// 分組：背景 / 角色 / 音效 / 音樂。點擊插入的指令依分類不同：
+// 分組：背景 / 角色 / UI 圖片 / 音效 / 音樂。點擊插入的指令依分類不同：
 //   背景 → 背景("草原")，角色 → 角色("狗")，音效 → 音效("點擊")，音樂 → 音樂("遊樂園")
 function renderAssetList() {
   const list = getAssetList()
@@ -344,8 +511,9 @@ function renderAssetList() {
     return
   }
   const groups = [
-    { key: '背景', title: '🖼️ 背景', command: (n) => `背景("${n}")`, match: (a) => a.kind !== 'audio' && (a.category || '角色') === '背景' },
-    { key: '角色', title: '🐱 角色', command: (n) => `角色("${n}")`, match: (a) => a.kind !== 'audio' && (a.category || '角色') === '角色' },
+    { key: '背景', title: '🖼️ 背景', command: (n) => `背景("${n}")`, sceneAction: 'background', match: (a) => a.kind !== 'audio' && (a.category || '角色') === '背景' },
+    { key: '角色', title: '🐱 角色', command: (n) => `角色("${n}")`, sceneAction: 'sprite', match: (a) => a.kind !== 'audio' && (a.category || '角色') === '角色' },
+    { key: 'UI 圖片', title: '🪧 UI 圖片', command: (n) => `圖片("${n}", 272, 192, 96, 96)`, match: (a) => a.kind !== 'audio' && a.category === 'UI 圖片' },
     { key: '音效', title: '🎵 音效', command: (n) => `音效("${n}")`, match: (a) => a.kind === 'audio' && (a.category || '音效') === '音效' },
     { key: '音樂', title: '🎼 音樂', command: (n) => `音樂("${n}")`, match: (a) => a.kind === 'audio' && a.category === '音樂' },
   ]
@@ -367,7 +535,14 @@ function renderAssetList() {
       // 點擊：插入對應的指令到編輯器游標處（去掉副檔名）
       card.title = `點左鍵：插入 ${g.command(baseName(asset.name))}\n點右鍵：素材選項`
       card.addEventListener('click', () => {
-        insertAtCursor(g.command(baseName(asset.name)))
+        const name = baseName(asset.name)
+        if (g.sceneAction === 'sprite') {
+          addSpriteFromAsset(name)
+        } else if (g.sceneAction === 'background') {
+          setBackgroundFromAsset(name)
+        } else {
+          insertAtCursor(g.command(name))
+        }
       })
 
       // 右鍵自訂選單（選項 A + 方案 1：僅自訂上傳/繪製素材可刪除）
@@ -378,18 +553,30 @@ function renderAssetList() {
         const name = baseName(asset.name)
 
         assetContextMenu.innerHTML = ''
-        const item = document.createElement('div')
-        item.className = 'ctx-item' + (uploaded ? ' danger' : ' disabled')
-        item.innerHTML = uploaded ? `🗑️ 刪除素材「${escapeHtml(name)}」` : `🔒 系統內建素材（不可刪除）`
-
         if (uploaded) {
-          item.addEventListener('click', () => {
+          const changeItem = document.createElement('div')
+          changeItem.className = 'ctx-item'
+          changeItem.textContent = `🏷️ 變更分類（目前：${asset.category || (asset.kind === 'audio' ? '音效' : '角色')}）`
+          changeItem.addEventListener('click', () => {
+            assetContextMenu.hidden = true
+            openAssetCategoryEditor(asset)
+          })
+          assetContextMenu.appendChild(changeItem)
+
+          const deleteItem = document.createElement('div')
+          deleteItem.className = 'ctx-item danger'
+          deleteItem.innerHTML = `🗑️ 刪除素材「${escapeHtml(name)}」`
+          deleteItem.addEventListener('click', () => {
             assetContextMenu.hidden = true
             confirmDeleteAsset(asset.name)
           })
+          assetContextMenu.appendChild(deleteItem)
+        } else {
+          const item = document.createElement('div')
+          item.className = 'ctx-item disabled'
+          item.innerHTML = '🔒 系統內建素材（不可修改）'
+          assetContextMenu.appendChild(item)
         }
-        
-        assetContextMenu.appendChild(item)
 
         assetContextMenu.style.left = Math.min(e.clientX, window.innerWidth - 180) + 'px'
         assetContextMenu.style.top = Math.min(e.clientY, window.innerHeight - 60) + 'px'
@@ -399,6 +586,77 @@ function renderAssetList() {
       assetListEl.appendChild(card)
     }
   }
+}
+
+function insertSceneLine(line) {
+  const code = editor.state.doc.toString()
+  const at = sceneInsertPosition(code)
+  const needsLeadingBreak = at > 0 && code[at - 1] !== '\n'
+  const insert = (needsLeadingBreak ? '\n' : '') + line + '\n'
+  editor.dispatch({
+    changes: { from: at, to: at, insert },
+    selection: { anchor: at + insert.length },
+  })
+}
+
+function addSpriteFromAsset(name) {
+  const code = editor.state.doc.toString()
+  const variable = createUniqueVariable(code, name)
+  const count = parseScene(code).sprites.length
+  const x = 80 + (count * 44) % 440
+  const y = 80 + (Math.floor(count / 10) * 52) % 300
+  insertSceneLine(`${variable} = 角色(${JSON.stringify(name)}, ${x}, ${y}, 32)`)
+  showMessage(`🐱 已把「${name}」放進場景，可以直接拖曳它`)
+}
+
+function addUiFromPanel(type) {
+  const code = editor.state.doc.toString()
+  const scene = parseScene(code)
+  const label = uiLabel.value.trim()
+  const index = scene.uis.length + scene.texts.length
+  const x = 180 + (index * 28) % 180
+  const y = 100 + (index * 46) % 260
+  if (type === 'text') {
+    const variable = createUniqueVariable(code, '文字標籤')
+    insertSceneLine(`${variable} = 文字(${JSON.stringify(label || '文字')}, ${x + 80}, ${y + 28}, 24, "#333333")`)
+    showMessage(`🔤 已加入文字「${label || '文字'}」，可以在 Scene 拖曳或縮放`)
+    return
+  }
+  const configs = {
+    input: { command: '輸入框', base: '輸入欄', label: '請輸入文字', width: 220, height: 46, icon: '▭' },
+    button: { command: '按鈕', base: '按鈕元件', label: '按鈕', width: 180, height: 56, icon: '🟧' },
+    image: { command: '圖片', base: '圖片元件', label: '貓', width: 96, height: 96, icon: '🖼️' },
+    panel: { command: '面板', base: '面板元件', label: '選單', width: 300, height: 220, icon: '▣' },
+    checkbox: { command: '勾選框', base: '勾選項目', label: '開啟音效', width: 180, height: 42, icon: '☑' },
+    slider: { command: '滑桿', base: '滑桿元件', label: '音量', width: 220, height: 52, icon: '🎚️' },
+    progress: { command: '進度條', base: '進度元件', label: '血量', width: 220, height: 42, icon: '🟩' },
+    dialog: { command: '對話框', base: '對話元件', label: '你好！', width: 280, height: 100, icon: '💬' },
+    options: { command: '選項按鈕', base: '選項元件', label: '簡單 / 普通 / 困難', width: 300, height: 52, icon: '◉' },
+    list: { command: '清單', base: '清單元件', label: '貓 / 狗 / 兔子', width: 220, height: 48, icon: '⌄' },
+    toast: { command: '提示框', base: '提示元件', label: '過關！', width: 240, height: 56, icon: '✨' },
+  }
+  const config = configs[type]
+  if (!config) return
+  const variable = createUniqueVariable(code, config.base)
+  const content = label || config.label
+  insertSceneLine(`${variable} = ${config.command}(${JSON.stringify(content)}, ${x}, ${y}, ${config.width}, ${config.height})`)
+  showMessage(`${config.icon} 已加入${config.command}「${content}」`)
+}
+
+function setBackgroundFromAsset(name) {
+  const code = editor.state.doc.toString()
+  const lines = code.split('\n')
+  let offset = 0
+  for (const line of lines) {
+    if (!/^\s/.test(line) && /^背景\s*\(/.test(line)) {
+      editor.dispatch({ changes: { from: offset, to: offset + line.length, insert: `背景(${JSON.stringify(name)})` } })
+      showMessage(`🖼️ 場景背景已換成「${name}」`)
+      return
+    }
+    offset += line.length + 1
+  }
+  insertSceneLine(`背景(${JSON.stringify(name)})`)
+  showMessage(`🖼️ 場景背景已換成「${name}」`)
 }
 
 // 刪除自訂素材確認彈窗（防誤觸機制）
@@ -416,10 +674,14 @@ function confirmDeleteAsset(fullName) {
       </div>
     </div>
   `
-  overlay.querySelector('.btn-confirm-delete').addEventListener('click', () => {
-    removeUploadedAsset(fullName)
-    renderAssetList()
-    showMessage(`🗑️ 已刪除素材「${name}」`)
+  overlay.querySelector('.btn-confirm-delete').addEventListener('click', async () => {
+    const removed = await removeUploadedAsset(fullName)
+    if (removed) {
+      renderAssetList()
+      showMessage(`🗑️ 已刪除素材「${name}」`)
+    } else {
+      showMessage('⚠️ 素材刪除失敗，請再試一次')
+    }
     overlay.remove()
   })
   overlay.querySelector('.btn-cancel-delete').addEventListener('click', () => overlay.remove())
@@ -444,17 +706,149 @@ function escapeHtml(s) {
 btnUpload.addEventListener('click', () => fileUpload.click())
 
 fileUpload.addEventListener('change', async () => {
-  for (const file of fileUpload.files) {
-    const dataUrl = await fileToDataUrl(file)
-    addUploadedAsset(file.name, dataUrl)
-  }
+  const files = [...fileUpload.files]
   fileUpload.value = ''
-  renderAssetList()
+  if (!files.length) return
+  try {
+    const pending = await Promise.all(files.map(prepareUploadedAsset))
+    openUploadCategoryDialog(pending)
+  } catch (error) {
+    showMessage(`⚠️ 素材讀取失敗：${error.message}`)
+  }
 })
+
+function mediaDetails(file, dataUrl) {
+  if (file.type.startsWith('image/')) {
+    return new Promise((resolve) => {
+      const image = new Image()
+      image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight })
+      image.onerror = () => resolve({ width: 0, height: 0 })
+      image.src = dataUrl
+    })
+  }
+  if (file.type.startsWith('audio/')) {
+    return new Promise((resolve) => {
+      const audio = new Audio()
+      audio.preload = 'metadata'
+      audio.onloadedmetadata = () => resolve({ duration: Number.isFinite(audio.duration) ? audio.duration : 0 })
+      audio.onerror = () => resolve({ duration: 0 })
+      audio.src = dataUrl
+    })
+  }
+  return Promise.resolve({})
+}
+
+function recommendAssetCategory(file, details) {
+  const name = file.name.toLowerCase()
+  if (file.type.startsWith('audio/')) {
+    if (/bgm|music|音樂|背景音/.test(name) || details.duration >= 20) {
+      return { category: '音樂', reason: details.duration ? `音訊長度 ${Math.round(details.duration)} 秒` : '檔名像背景音樂' }
+    }
+    return { category: '音效', reason: details.duration ? `短音訊 ${Math.round(details.duration)} 秒` : '音訊檔案' }
+  }
+  if (/logo|icon|ui|button|標誌|圖示|按鈕/.test(name)) {
+    return { category: 'UI 圖片', reason: '檔名像 Logo 或介面圖片' }
+  }
+  const ratio = details.height ? details.width / details.height : 1
+  if (details.width >= 480 && ratio >= 1.25) {
+    return { category: '背景', reason: `橫向圖片 ${details.width}×${details.height}` }
+  }
+  return { category: '角色', reason: details.width ? `圖片尺寸 ${details.width}×${details.height}` : '圖片檔案' }
+}
+
+async function prepareUploadedAsset(file) {
+  const dataUrl = await fileToDataUrl(file)
+  const details = await mediaDetails(file, dataUrl)
+  const recommendation = recommendAssetCategory(file, details)
+  return { file, dataUrl, details, ...recommendation }
+}
+
+function categoryOptions(kind, selected) {
+  const options = kind === 'audio' ? ['音效', '音樂'] : ['角色', '背景', 'UI 圖片']
+  return options.map((category) => `<option value="${category}"${category === selected ? ' selected' : ''}>${category}</option>`).join('')
+}
+
+function assetPreview(item) {
+  if (item.file.type.startsWith('audio/')) return '<span class="upload-kind-icon">🎵</span>'
+  return `<img src="${item.dataUrl}" alt="">`
+}
+
+function openUploadCategoryDialog(items) {
+  const overlay = document.createElement('div')
+  overlay.className = 'modal-overlay'
+  overlay.innerHTML = `
+    <div class="modal upload-category-modal">
+      <div class="upload-modal-heading">
+        <div><h3>📁 確認素材分類</h3><p>GameBook 已自動判斷，分類不對可以直接修改。</p></div>
+        <button class="upload-modal-close" type="button" aria-label="關閉">×</button>
+      </div>
+      <div class="upload-category-list">
+        ${items.map((item, index) => `
+          <div class="upload-category-row" data-upload-index="${index}">
+            <div class="upload-preview">${assetPreview(item)}</div>
+            <div class="upload-file-info">
+              <strong>${escapeHtml(baseName(item.file.name))}</strong>
+              <small>自動判斷：${escapeHtml(item.reason)}</small>
+            </div>
+            <label>分類<select>${categoryOptions(item.file.type.startsWith('audio/') ? 'audio' : 'image', item.category)}</select></label>
+          </div>`).join('')}
+      </div>
+      <div class="upload-modal-actions">
+        <button class="upload-cancel" type="button">取消</button>
+        <button class="upload-confirm" type="button">加入素材庫</button>
+      </div>
+    </div>`
+  const close = () => overlay.remove()
+  overlay.querySelector('.upload-modal-close').addEventListener('click', close)
+  overlay.querySelector('.upload-cancel').addEventListener('click', close)
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close() })
+  overlay.querySelector('.upload-confirm').addEventListener('click', async () => {
+    const confirmButton = overlay.querySelector('.upload-confirm')
+    confirmButton.disabled = true
+    confirmButton.textContent = '儲存中…'
+    let success = 0
+    for (const row of overlay.querySelectorAll('.upload-category-row')) {
+      const item = items[Number(row.dataset.uploadIndex)]
+      if (await addUploadedAsset(item.file.name, item.dataUrl, row.querySelector('select').value)) success++
+    }
+    close()
+    renderAssetList()
+    showMessage(success === items.length ? `✅ 已加入 ${success} 個素材` : '⚠️ 儲存空間不足，部分素材沒有加入')
+  })
+  document.body.appendChild(overlay)
+}
+
+function openAssetCategoryEditor(asset) {
+  const overlay = document.createElement('div')
+  overlay.className = 'modal-overlay'
+  overlay.innerHTML = `
+    <div class="modal asset-category-editor">
+      <h3>🏷️ 變更素材分類</h3>
+      <p>「${escapeHtml(baseName(asset.name))}」目前放在 <b>${escapeHtml(asset.category || (asset.kind === 'audio' ? '音效' : '角色'))}</b></p>
+      <label>改成<select>${categoryOptions(asset.kind, asset.category)}</select></label>
+      <div class="upload-modal-actions">
+        <button class="upload-cancel" type="button">取消</button>
+        <button class="upload-confirm" type="button">儲存分類</button>
+      </div>
+    </div>`
+  const close = () => overlay.remove()
+  overlay.querySelector('.upload-cancel').addEventListener('click', close)
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close() })
+  overlay.querySelector('.upload-confirm').addEventListener('click', async () => {
+    const category = overlay.querySelector('select').value
+    if (await updateUploadedAssetCategory(asset.name, category)) {
+      renderAssetList()
+      showMessage(`🏷️「${baseName(asset.name)}」已移到${category}`)
+    }
+    close()
+  })
+  document.body.appendChild(overlay)
+}
 
 // 啟動時讀取 assets/ 資料夾清單
 loadFolderAssets().then(() => {
   if (!assetPanel.hidden) renderAssetList()
+  sceneController.refresh()
 })
 
 // ── 像素畫編輯器（第 16-17 步）────────────
@@ -530,8 +924,8 @@ function openSettings() {
       <h3>⚙️ 設定</h3>
       <label class="set-row">更新速度
         <select class="set-fps">
-          <option value="60" ${s.fps === 60 ? 'selected' : ''}>60（正常）</option>
-          <option value="30" ${s.fps === 30 ? 'selected' : ''}>30（慢一點）</option>
+          <option value="60" ${s.fps === 60 ? 'selected' : ''}>60（快一點）</option>
+          <option value="30" ${s.fps === 30 ? 'selected' : ''}>30（預設）</option>
           <option value="15" ${s.fps === 15 ? 'selected' : ''}>15（慢動作教學）</option>
         </select>
       </label>
@@ -609,13 +1003,77 @@ function openChangelog() {
     <div class="modal changelog-modal">
       <div class="changelog-header">
         <h3>📢 版本更新紀錄</h3>
-        <span class="version-badge">v1.2 最新版</span>
+        <span class="version-badge">v1.4 最新版</span>
       </div>
       <div class="changelog-body">
-        <h4 style="margin: 0 0 10px 0; color: #4caf50; border-bottom: 2px solid #e8f5e9; padding-bottom: 6px; font-size: 15px;">🚀 v1.2 重大更新</h4>
+        <h4 style="margin: 0 0 10px 0; color: #4caf50; border-bottom: 2px solid #e8f5e9; padding-bottom: 6px; font-size: 15px;">⏱️ v1.4 時間與互動</h4>
+        <div class="changelog-item">
+          <div class="title">🔁 每隔幾秒做一次</div>
+          <div class="desc"><code>每隔(2)</code> 只在時間到的那一幀成立，適合定時產生角色、播音效或顯示提示；遊戲暫停時，計時也會一起暫停。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">⏳ 倒數計時器</div>
+          <div class="desc">新增 <code>倒數()</code>、<code>時間到()</code> 與 <code>剩餘時間()</code>，可以製作起跑倒數與限時挑戰。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">👆 點擊角色互動</div>
+          <div class="desc">使用 <code>角色.被點擊()</code> 製作打地鼠、點金幣和寵物互動，也支援手機觸控。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">📄 Scene 右鍵複製</div>
+          <div class="desc">複製角色會自動產生新變數名稱並錯開位置，大小與顏色設定也會一起保留。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">✏️ Scene 文字編輯</div>
+          <div class="desc">頂層 <code>文字()</code> 不必執行就會顯示，也能直接拖曳、放大及右鍵改色；指定變數後可用 <code>.內容()</code> 原地更新倒數或分數。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🧱 完整 UI 元件</div>
+          <div class="desc">新增文字、輸入框、按鈕、圖片、面板、勾選框、滑桿、進度條、對話框、選項按鈕、清單與提示框；可在 Scene 拖曳、縮放、調色、刪除並同步程式碼。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🔎 點場景定位程式碼</div>
+          <div class="desc">點擊 Scene 裡的角色、文字或 UI，編輯器會自動捲到建立行並顯示底色；有 <code>.顏色()</code> 的物件會一起標示顏色行。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">📁 素材自動分類與大型音樂</div>
+          <div class="desc">上傳圖片或音訊後會自動建議角色、背景、UI 圖片、音效或音樂，分類可隨時修改；自訂素材改用 IndexedDB 保存，可容納比舊版更大的音樂檔。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🌐 完整中英文指令</div>
+          <div class="desc">教學指令表與 6 個範例皆可切換中文／English；<code>background()</code>、<code>sprite()</code>、<code>text()</code>、<code>def update()</code> 等英文指令可直接執行，也支援 Scene 即時預覽與回寫。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">📜 長程式編輯改善</div>
+          <div class="desc">修正程式超過 38 行後無法用滾輪瀏覽的問題；教學視窗加寬，完整指令與範例更容易閱讀。</div>
+        </div>
+
+        <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">🎬 v1.3 更新回顧</h4>
+        <div class="changelog-item">
+          <div class="title">👀 寫程式立即看到場景</div>
+          <div class="desc">頂層的 <code>背景()</code> 與 <code>角色()</code> 不必按執行就會顯示；按執行進入 Game，停止後自動回到 Scene。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🖱️ 拖曳與縮放雙向同步</div>
+          <div class="desc">直接拖動角色改位置，或拖右下角控制點改大小，程式碼中的 x、y、大小會跟著更新。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🧩 點素材直接放進場景</div>
+          <div class="desc">點幾次角色素材就新增幾個實例，並自動建立不重複的變數名稱；點背景素材則直接更新場景與程式碼。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🗑️ 場景右鍵刪除</div>
+          <div class="desc">在 Scene 對角色按右鍵，可刪除指定實例並同步移除對應的程式碼行；Game 執行期間不會啟用。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="title">🎨 場景角色調色盤</div>
+          <div class="desc">右鍵角色可選原色或 8 個基本色，選色會同步新增或更新 <code>角色.顏色("#色碼")</code>，也能直接手動輸入色碼。</div>
+        </div>
+
+        <h4 style="margin: 24px 0 10px 0; color: #757575; border-bottom: 2px solid #f5f5f5; padding-bottom: 6px; font-size: 14px;">🚀 v1.2 更新回顧</h4>
         <div class="changelog-item">
           <div class="title">👯 多實例與群體碰撞支援</div>
-          <div class="desc">同名角色（如多個「金幣」）不再互相覆蓋！且 <code>碰到("金幣")</code> 現在會直接回傳被碰到的物件，支援 <code>目標 = 貓.碰到("金幣")</code> 輕鬆針對單一物件刪除。</div>
+          <div class="desc">同名角色（如多個「金幣」）不再互相覆蓋！v1.5 起，<code>碰到("金幣")</code> 固定回傳 True／False；要取得實際物件請使用 <code>目標 = 貓.碰到哪一個("金幣")</code>。</div>
         </div>
         <div class="changelog-item">
           <div class="title">🛡️ 防連發與隱藏碰撞優化</div>
@@ -675,6 +1133,8 @@ const TUTORIAL_EXAMPLES = [
   {
     name: '🏃 第一支遊戲：吃金幣（基礎操作）',
     desc: '💡 方向鍵移動，碰到金幣播聲音。最基礎的遊戲架構！',
+    nameEn: '🏃 First Game: Collect Coins',
+    descEn: '💡 Move with the arrow keys, touch the coin, and play a sound.',
     code: `背景("草原")
 音樂("遊樂園")
 貓 = 角色("貓", 100, 200)
@@ -686,11 +1146,25 @@ def 更新():
     if 貓.碰到(金幣):
         金幣.刪除()
         音效("金幣")
-        文字("拿到金幣了！")`
+        文字("拿到金幣了！")`,
+    codeEn: `background("草原")
+music("遊樂園")
+cat = sprite("貓", 100, 200)
+coin = sprite("金幣", 500, 200)
+
+def update():
+    if key_down("right"):
+        cat.move_right(5)
+    if cat.collides(coin):
+        coin.delete()
+        sound("金幣")
+        text("Coin collected!")`
   },
   {
     name: '🦘 動作遊戲：障礙閃避（跳躍與循環）',
     desc: '💡 障礙物會一直往左飛，按空白鍵讓角色跳起來躲避它！',
+    nameEn: '🦘 Action Game: Dodge Obstacles',
+    descEn: '💡 The obstacle moves left. Press Space to jump over it.',
     code: `背景("天空")
 狗 = 角色("狗", 100, 300)
 石頭 = 角色("寶石", 600, 310)
@@ -698,8 +1172,8 @@ def 更新():
 def 更新():
     # 石頭一直往左滾，出界就回到右邊重新來
     石頭.往左(6)
-    if 石頭.x < 0:
-        石頭.位置(600, 310)
+    if 石頭.取得X() < 0:
+        石頭.設定位置(600, 310)
         
     # 按空白鍵跳躍
     if 按著("空白"):
@@ -708,11 +1182,27 @@ def 更新():
     if 狗.碰到(石頭):
         音效("失敗")
         文字("碰！被砸到了！")
-        石頭.刪除()`
+        石頭.刪除()`,
+    codeEn: `background("天空")
+dog = sprite("狗", 100, 300)
+rock = sprite("寶石", 600, 310)
+
+def update():
+    rock.move_left(6)
+    if rock.get_x() < 0:
+        rock.set_position(600, 310)
+    if key_down("space"):
+        dog.jump()
+    if dog.collides(rock):
+        sound("失敗")
+        text("Ouch!")
+        rock.delete()`
   },
   {
     name: '⚔️ 冒險遊戲：打怪收集（多實例與群體碰撞）',
     desc: '💡 結合上下左右自由移動，與 v1.2 的「群體碰撞」。用變數接住被碰到的目標並獨立刪除。',
+    nameEn: '⚔️ Adventure: Collect Items',
+    descEn: '💡 Move in four directions and collect any heart you touch.',
     code: `背景("沙漠")
 英雄 = 角色("恐龍", 100, 200)
 
@@ -728,37 +1218,198 @@ def 更新():
     if 按著("a"): 英雄.往左(5)
     if 按著("d"): 英雄.往右(5)
     
-    # 群體碰撞：只要碰到任何叫「愛心」的，就把「它」抓出來
-    目標 = 英雄.碰到("愛心")
-    if 目標:
+    # 群體碰撞：抓出實際碰到的那一顆愛心
+    目標 = 英雄.碰到哪一個("愛心")
+    if 目標 is not None:
         目標.刪除()
-        音效("跳躍")`
+        音效("跳躍")`,
+    codeEn: `background("沙漠")
+hero = sprite("恐龍", 100, 200)
+heart1 = sprite("愛心", 300, 100)
+heart2 = sprite("愛心", 400, 300)
+heart3 = sprite("愛心", 500, 200)
+
+def update():
+    if key_down("w"): hero.move_up(5)
+    if key_down("s"): hero.move_down(5)
+    if key_down("a"): hero.move_left(5)
+    if key_down("d"): hero.move_right(5)
+    target = hero.collided_with("愛心")
+    if target is not None:
+        target.delete()
+        sound("跳躍")`
+  },
+  {
+    name: '⏱️ 時間遊戲：定時提醒與倒數',
+    desc: '💡 畫面會即時更新剩餘秒數；每兩秒播放提示，五秒後顯示開始訊息。',
+    nameEn: '⏱️ Timer Game: Countdown',
+    descEn: '💡 Update the remaining time, play a hint every two seconds, then start.',
+    code: `背景("夜晚")
+星星 = 角色("星星", 300, 180, 64)
+星星.顏色("#ffffff")
+倒數("開始", 5)
+時間顯示 = 文字("剩餘時間：5 秒", 321, 113, 24, "#ff9800")
+
+def 更新():
+    時間顯示.內容(f"剩餘時間：{剩餘時間('開始')} 秒")
+    if 每隔(2, "提示"):
+        音效("點擊")
+    if 時間到("開始"):
+        星星.顏色("黃色")
+        文字("開始！", 317, 308, 24, "#ff9800")`,
+    codeEn: `background("夜晚")
+star = sprite("星星", 300, 180, 64)
+star.set_color("#ffffff")
+countdown("start", 5)
+timer = text("5 seconds left", 321, 113, 24, "#ff9800")
+
+def update():
+    timer.set_text(f"{time_left('start')} seconds left")
+    if every(2, "hint"):
+        sound("點擊")
+    if time_up("start"):
+        star.set_color("#fdd835")
+        text("Go!", 317, 308, 24, "#ff9800")`
+  },
+  {
+    name: '👆 點擊遊戲：抓到幽靈',
+    desc: '💡 直接用滑鼠或手指點幽靈，角色就會變色並播放音效。',
+    nameEn: '👆 Click Game: Catch the Ghost',
+    descEn: '💡 Click or tap the ghost to change its color and play a sound.',
+    code: `背景("夜晚")
+幽靈 = 角色("幽靈", 280, 180, 96)
+
+def 更新():
+    if 幽靈.被點擊():
+        幽靈.顏色("紫色")
+        音效("勝利")
+        文字("抓到幽靈了！")`,
+    codeEn: `background("夜晚")
+ghost = sprite("幽靈", 280, 180, 96)
+
+def update():
+    if ghost.is_clicked():
+        ghost.set_color("#8e24aa")
+        sound("勝利")
+        text("Ghost caught!")`
+  },
+  {
+    name: '🧱 UI 範例：遊戲設定選單',
+    desc: '💡 拖曳音量、選擇難度與角色，再按開始；示範多種 UI 元件、顏色及讀取方式。',
+    nameEn: '🧱 UI Example: Game Settings',
+    descEn: '💡 Adjust volume, difficulty, and character, then press Start.',
+    code: `背景("夜晚")
+設定板 = 面板("遊戲設定", 110, 20, 510, 440)
+設定板.顏色("#ffffff")
+標誌 = 圖片("貓", 25, 35, 80, 80)
+說明 = 對話框("選好設定，再開始冒險！", 150, 40, 400, 80)
+說明.顏色("#fdd835")
+
+音效開關 = 勾選框("開啟音效", 150, 140, 180, 42)
+音效開關.顏色("#8e24aa")
+音量滑桿 = 滑桿("音量", 350, 130, 220, 52)
+音量滑桿.顏色("#1e88e5")
+血量條 = 進度條("預覽", 150, 205, 220, 42)
+血量條.顏色("#43a047")
+難度選項 = 選項按鈕("簡單 / 普通 / 困難", 150, 270, 420, 52)
+難度選項.顏色("#ff9800")
+角色清單 = 清單("貓 / 狗 / 兔子", 150, 345, 200, 48)
+角色清單.顏色("#1e88e5")
+開始按鈕 = 按鈕("開始遊戲", 390, 340, 180, 56)
+開始按鈕.顏色("#43a047")
+提示 = 提示框("調整設定後按開始", 210, 410, 300, 46)
+
+def 更新():
+    # 滑桿數值同步到進度條
+    血量條.數值(音量滑桿.數值())
+
+    if 開始按鈕.被點擊():
+        角色名稱 = 角色清單.選擇()
+        難度名稱 = 難度選項.選擇()
+        提示.內容(f"{角色名稱}・{難度名稱}模式")
+        if 音效開關.已勾選():
+            音效("點擊")`,
+    codeEn: `background("夜晚")
+settings = panel("Game Settings", 110, 20, 510, 440)
+settings.set_color("#ffffff")
+logo = image("貓", 25, 35, 80, 80)
+message = dialog("Choose settings, then start!", 150, 40, 400, 80)
+message.set_color("#fdd835")
+sound_option = checkbox("Sound", 150, 140, 180, 42)
+sound_option.set_color("#8e24aa")
+volume = slider("Volume", 350, 130, 220, 52)
+volume.set_color("#1e88e5")
+preview = progress_bar("Preview", 150, 205, 220, 42)
+preview.set_color("#43a047")
+difficulty = option_buttons("Easy / Normal / Hard", 150, 270, 420, 52)
+difficulty.set_color("#ff9800")
+characters = list_box("Cat / Dog / Rabbit", 150, 345, 200, 48)
+characters.set_color("#1e88e5")
+start = button("Start", 390, 340, 180, 56)
+start.set_color("#43a047")
+notice = toast("Adjust settings and press Start", 210, 410, 300, 46)
+
+def update():
+    preview.set_value(volume.get_value())
+    if start.is_clicked():
+        notice.set_text(f"{characters.selected()} · {difficulty.selected()}")
+        if sound_option.is_checked():
+            sound("點擊")`
   }
 ]
 
-// 指令表：指令 / 做什麼 / 例子
+// 指令表：中文與英文都是可直接執行的正式寫法。
 const TUTORIAL_COMMANDS = [
-  ['背景("草原")', '換背景圖片或顏色', '背景("海洋")'],
-  ['角色("貓", 100, 100)', '放一個角色（後面的數字是位置）', '角色("恐龍", 300, 200)'],
-  ['文字("你好！")', '畫面中間顯示文字', '文字("過關了！")'],
-  ['音效("金幣")', '播一次聲音', '音效("跳躍")'],
-  ['音樂("遊樂園")', '背景音樂一直播', '音樂("快樂")'],
-  ['停音樂()', '把背景音樂停掉', '停音樂()'],
-  ['def 更新():', '每秒一直重複跑的程式（下面要空 4 格）', 'def 更新():\n    貓.往右(1)'],
-  ['按著("→")', '檢查鍵盤有沒有按這個鍵', '按著("空白")'],
-  ['碰到(其他)', '有沒有碰到別的（真/假）', '貓.碰到(金幣)'],
-  ['往右(10) / 往左 / 往上 / 往下', '角色移動幾步', '貓.往右(5)'],
-  ['跳() 或 跳(高度)', '角色跳躍（括號內可填數字決定跳多高）', '貓.跳(80)'],
-  ['隱藏() / 出現()', '角色藏起來 / 顯示出來', '金幣.隱藏()'],
-  ['刪除() / 移除()', '把角色從遊戲中刪除/消滅', '金幣.刪除() 或 刪除(金幣)'],
-  ['位置(100, 200)', '直接換到新位置', '金幣.位置(100, 200)'],
+  ['背景("草原")', 'background("草原")', '換背景圖片或顏色', '背景("海洋")', 'background("海洋")'],
+  ['角色("貓", 100, 100, 32)', 'sprite("貓", 100, 100, 32)', '放一個角色；數字是 x、y、大小', '貓 = 角色("貓", 100, 100, 32)', 'cat = sprite("貓", 100, 100, 32)'],
+  ['文字("你好！", 320, 60, 24, "紅色")', 'text("Hello!", 320, 60, 24, "red")', '顯示文字，可指定位置、大小與顏色', '標題 = 文字("過關！")', 'title = text("You win!")'],
+  ['輸入框("請輸入名字", 220, 180, 220, 46)', 'input_box("Your name", 220, 180, 220, 46)', '加入輸入框', '名字框 = 輸入框("你的名字")', 'name_box = input_box("Your name")'],
+  ['按鈕("開始", 250, 250, 180, 56)', 'button("Start", 250, 250, 180, 56)', '加入可點擊按鈕', '開始鈕 = 按鈕("開始")', 'start = button("Start")'],
+  ['圖片("貓", 20, 20, 96, 96)', 'image("貓", 20, 20, 96, 96)', '顯示素材庫圖片', '標誌 = 圖片("星星")', 'logo = image("星星")'],
+  ['面板("遊戲設定", 120, 20, 400, 300)', 'panel("Settings", 120, 20, 400, 300)', '加入整理 UI 的底板', '設定板 = 面板("設定")', 'settings = panel("Settings")'],
+  ['勾選框("開啟音效", 150, 80, 180, 42)', 'checkbox("Sound", 150, 80, 180, 42)', '加入可勾選開關', '音效選項 = 勾選框("音效")', 'sound_option = checkbox("Sound")'],
+  ['滑桿("音量", 150, 130, 220, 52)', 'slider("Volume", 150, 130, 220, 52)', '加入 0 到 100 的滑桿', '音量 = 滑桿("音量")', 'volume = slider("Volume")'],
+  ['進度條("血量", 150, 190, 220, 42)', 'progress_bar("Health", 150, 190, 220, 42)', '顯示血量、經驗或時間', '血量條 = 進度條("血量")', 'health = progress_bar("Health")'],
+  ['對話框("你好！", 160, 240, 280, 100)', 'dialog("Hello!", 160, 240, 280, 100)', '加入故事對話框', '對話 = 對話框("歡迎！")', 'message = dialog("Welcome!")'],
+  ['選項按鈕("簡單 / 普通 / 困難", 130, 350, 360, 52)', 'option_buttons("Easy / Normal / Hard", 130, 350, 360, 52)', '加入一排選項按鈕', '難度 = 選項按鈕("簡單 / 困難")', 'difficulty = option_buttons("Easy / Hard")'],
+  ['清單("貓 / 狗 / 兔子", 150, 410, 220, 48)', 'list_box("Cat / Dog / Rabbit", 150, 410, 220, 48)', '加入輪流選擇的清單', '角色清單 = 清單("貓 / 狗")', 'characters = list_box("Cat / Dog")'],
+  ['提示框("過關！", 330, 30, 240, 56)', 'toast("You win!", 330, 30, 240, 56)', '顯示重要提示', '提示 = 提示框("獲得金幣！")', 'notice = toast("Coin!")'],
+  ['音效("金幣")', 'sound("金幣")', '播放一次音效', '音效("跳躍")', 'sound("跳躍")'],
+  ['音樂("遊樂園") / 停音樂()', 'music("遊樂園") / stop_music()', '播放或停止循環背景音樂', '音樂("快樂")', 'music("快樂")'],
+  ['按著("→")', 'key_down("right")', '檢查鍵盤是否按住', 'if 按著("空白"): 貓.跳()', 'if key_down("space"): cat.jump()'],
+  ['使用方向鍵(速度=180)', 'use_arrow_keys(speed=180)', '一行啟用方向鍵控制，不需要 def 更新()', '貓.使用方向鍵(速度=180)', 'cat.use_arrow_keys(speed=180)'],
+  ['使用按鍵("a", "d", "w", "s", 速度=180)', 'use_keys("a", "d", "w", "s", speed=180)', '自訂左、右、上、下四個控制鍵', '貓.使用按鍵("a", "d", "w", "s", 速度=180)', 'cat.use_keys("a", "d", "w", "s", speed=180)'],
+  ['持續往右(速度=50)', 'keep_moving_right(speed=50)', '讓角色沿一個方向持續自行移動', '雲.持續往左(速度=50)', 'cloud.keep_moving_left(speed=50)'],
+  ['停止移動()', 'stop_moving()', '停止角色的自主持續移動', '雲.停止移動()', 'cloud.stop_moving()'],
+  ['留在畫面內()', 'stay_on_screen()', '阻止角色離開遊戲畫面', '貓.留在畫面內()', 'cat.stay_on_screen()'],
+  ['碰到邊緣就反彈()', 'bounce_on_edge()', '移動或鍵盤控制碰到邊緣時反向', '球.碰到邊緣就反彈()', 'ball.bounce_on_edge()'],
+  ['每隔(2, "提示")', 'every(2, "hint")', '每隔幾秒成立一次', 'if 每隔(2): 音效("點擊")', 'if every(2): sound("點擊")'],
+  ['倒數("開始", 3)', 'countdown("start", 3)', '啟動有名字的倒數', '倒數("關卡", 30)', 'countdown("level", 30)'],
+  ['時間到("開始")', 'time_up("start")', '倒數結束時只成立一次', 'if 時間到("開始"): 文字("出發！")', 'if time_up("start"): text("Go!")'],
+  ['剩餘時間("開始")', 'time_left("start")', '取得剩餘秒數', '秒數 = 剩餘時間("關卡")', 'seconds = time_left("level")'],
+  ['def 更新():', 'def update():', '每一幀重複執行；下一行縮排 4 格', 'def 更新():\n    貓.往右(1)', 'def update():\n    cat.move_right(1)'],
+  ['往右 / 往左 / 往上 / 往下', 'move_right / move_left / move_up / move_down', '讓角色移動', '貓.往右(5)', 'cat.move_right(5)'],
+  ['跳(高度)', 'jump(height)', '讓角色跳躍', '貓.跳(80)', 'cat.jump(80)'],
+  ['碰到(其他)', 'collides(other)', '檢查角色碰撞，固定回傳 True／False', '貓.碰到(金幣)', 'cat.collides(coin)'],
+  ['碰到哪一個("名字")', 'collided_with("name")', '取得第一個碰到的同名角色', '目標 = 貓.碰到哪一個("金幣")', 'target = cat.collided_with("coin")'],
+  ['被點擊()', 'is_clicked()', '檢查角色或 UI 是否剛被點擊', '開始鈕.被點擊()', 'start.is_clicked()'],
+  ['設定位置(x, y)', 'set_position(x, y)', '設定角色、文字或 UI 的位置', '貓.設定位置(100, 200)', 'cat.set_position(100, 200)'],
+  ['取得X() / 取得Y()', 'get_x() / get_y()', '取得角色現在的座標', 'x = 貓.取得X()', 'x = cat.get_x()'],
+  ['大小(寬, 高)', 'set_size(width, height)', '設定文字大小或 UI 寬高', '按鈕元件.大小(200, 60)', 'start.set_size(200, 60)'],
+  ['顏色("紅色")', 'set_color("red")', '改變角色、文字或 UI 顏色', '貓.顏色("#ef5350")', 'cat.set_color("#ef5350")'],
+  ['內容("新文字")', 'set_text("New text")', '讀取或更新文字與 UI 內容', '時間顯示.內容("剩下 3 秒")', 'timer.set_text("3 seconds")'],
+  ['數值() / 數值(75)', 'get_value() / set_value(75)', '讀取或設定滑桿、進度條數值', '血量條.數值(75)', 'health.set_value(75)'],
+  ['已勾選() / 設定勾選(True)', 'is_checked() / set_checked(True)', '讀取或設定勾選框', '音效開關.設定勾選(True)', 'sound_option.set_checked(True)'],
+  ['選擇()', 'selected()', '讀取選項或清單目前項目', '難度 = 難度選項.選擇()', 'level = difficulty.selected()'],
+  ['隱藏() / 出現()', 'hide() / show()', '隱藏或顯示角色、文字、UI', '金幣.隱藏()', 'coin.hide()'],
+  ['刪除() / 刪除(目標)', 'delete() / delete(target)', '刪除角色或 UI', '金幣.刪除()', 'coin.delete()'],
 ]
 
 function openTutorial() {
   const overlay = document.createElement('div')
   overlay.className = 'modal-overlay'
-  const cmdRows = TUTORIAL_COMMANDS.map(([cmd, what, eg]) => `
-    <tr><td><code>${escapeHtml(cmd)}</code></td><td>${escapeHtml(what)}</td><td><code>${escapeHtml(eg)}</code></td></tr>
+  const cmdRows = TUTORIAL_COMMANDS.map(([zh, en, what, zhExample, enExample]) => `
+    <tr><td><code data-command-zh="${escapeHtml(zh)}" data-command-en="${escapeHtml(en)}">${escapeHtml(zh)}</code></td><td>${escapeHtml(what)}</td><td><code data-example-zh="${escapeHtml(zhExample)}" data-example-en="${escapeHtml(enExample)}">${escapeHtml(zhExample)}</code></td></tr>
   `).join('')
   
   const egOptions = TUTORIAL_EXAMPLES.map((eg, i) => `<option value="${i}">${eg.name}</option>`).join('')
@@ -775,7 +1426,7 @@ function openTutorial() {
       <div class="tut-page" data-page="start">
         <h4>第一步：寫程式</h4>
         <p>在左邊寫字的地方寫程式，就像在寫故事一樣：<br>
-        <code>背景("草原")</code> 是「換上草原的背景」、<code>角色("貓", 100, 100)</code> 是「把貓放在畫面上」。</p>
+        <code>背景("草原")</code> 是「換上草原的背景」、<code>角色("貓", 100, 100, 32)</code> 是「把貓放在畫面上」。還沒執行時可以直接拖曳或縮放角色，程式碼會一起改變。</p>
         <h4>第二步：按 ▶ 執行</h4>
         <p>按下橘色的 <b>▶ 執行</b>，右邊就會開始跑你的遊戲！<br>
         遊戲在跑的時候，▶ 執行 會變成紅色的 <b>⏹ 停止</b>，按下去遊戲就停了。<br>
@@ -788,11 +1439,18 @@ function openTutorial() {
         <p class="tut-tip">💡 小提醒：括號要用半形 <code>(</code> <code>)</code>，打不出來可以按 🔣 符號。</p>
       </div>
       <div class="tut-page" data-page="commands" hidden>
+        <div class="tut-command-toolbar">
+          <span><b>顯示指令：</b>中文與英文都可以直接執行</span>
+          <div class="tut-language-switch" role="group" aria-label="指令語言">
+            <button type="button" class="active" data-command-language="zh">中文</button>
+            <button type="button" data-command-language="en">English</button>
+          </div>
+        </div>
         <table class="tut-table">
           <tr><th>指令</th><th>做什麼</th><th>例子</th></tr>
           ${cmdRows}
         </table>
-        <p class="tut-tip">💡 每行指令都有「名字 + ( )」兩部分，<code>角色("貓", 100, 100)</code> 裡逗號後面可以加位置。</p>
+        <p class="tut-tip">💡 <code>角色("貓", 100, 100, 32)</code> 的數字依序是 x、y 和大小；也可以直接在場景裡拖曳與縮放。</p>
       </div>
       <div class="tut-page" data-page="keys" hidden>
         <h4>⌨️ 支援的鍵盤按鍵對照表</h4>
@@ -828,11 +1486,15 @@ function openTutorial() {
         <p class="tut-tip">💡 提示：在遊戲執行時按下這些按鍵，<code>按著("鍵位")</code> 就會觸發！</p>
       </div>
       <div class="tut-page" data-page="example" hidden>
-        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 10px;">
+        <div class="tut-example-toolbar">
           <strong>挑選範例：</strong>
           <select id="tut-eg-select" style="padding: 4px 8px; border-radius: 6px; border: 1px solid #ccc; font-size: 14px;">
             ${egOptions}
           </select>
+          <div class="tut-language-switch tut-example-language" role="group" aria-label="範例語言">
+            <button type="button" class="active" data-example-language="zh">中文</button>
+            <button type="button" data-example-language="en">English</button>
+          </div>
         </div>
         <p class="tut-tip" id="tut-eg-desc">${TUTORIAL_EXAMPLES[0].desc}</p>
         <pre class="tut-code" id="tut-eg-code">${escapeHtml(TUTORIAL_EXAMPLES[0].code)}</pre>
@@ -848,19 +1510,44 @@ function openTutorial() {
     })
   })
 
+  overlay.querySelectorAll('[data-command-language]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const language = button.dataset.commandLanguage
+      overlay.querySelectorAll('[data-command-language]').forEach((item) => item.classList.toggle('active', item === button))
+      overlay.querySelectorAll('[data-command-zh]').forEach((code) => { code.textContent = code.dataset[`command${language === 'zh' ? 'Zh' : 'En'}`] })
+      overlay.querySelectorAll('[data-example-zh]').forEach((code) => { code.textContent = code.dataset[`example${language === 'zh' ? 'Zh' : 'En'}`] })
+    })
+  })
+
   // 範例切換邏輯
   const sel = overlay.querySelector('#tut-eg-select')
   const descEl = overlay.querySelector('#tut-eg-desc')
   const codeEl = overlay.querySelector('#tut-eg-code')
-  sel.addEventListener('change', () => {
+  let exampleLanguage = 'zh'
+  const renderExample = () => {
     const eg = TUTORIAL_EXAMPLES[sel.value]
-    descEl.textContent = eg.desc
-    codeEl.innerHTML = escapeHtml(eg.code)
+    descEl.textContent = exampleLanguage === 'en' ? eg.descEn : eg.desc
+    codeEl.textContent = exampleLanguage === 'en' ? eg.codeEn : eg.code
+    ;[...sel.options].forEach((option, index) => {
+      const item = TUTORIAL_EXAMPLES[index]
+      option.textContent = exampleLanguage === 'en' ? item.nameEn : item.name
+    })
+  }
+  sel.addEventListener('change', () => {
+    renderExample()
+  })
+  overlay.querySelectorAll('[data-example-language]').forEach((button) => {
+    button.addEventListener('click', () => {
+      exampleLanguage = button.dataset.exampleLanguage
+      overlay.querySelectorAll('[data-example-language]').forEach((item) => item.classList.toggle('active', item === button))
+      renderExample()
+    })
   })
 
   overlay.querySelector('.tut-copy').addEventListener('click', () => {
     const eg = TUTORIAL_EXAMPLES[sel.value]
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: eg.code } })
+    const exampleCode = exampleLanguage === 'en' ? eg.codeEn : eg.code
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: exampleCode } })
     showMessage('📋 範例已貼進編輯器，按 ▶ 執行！')
     overlay.remove()
   })

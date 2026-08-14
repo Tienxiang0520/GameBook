@@ -17,6 +17,7 @@
       <button id="btn-save" title="存檔">💾 存檔</button>
       <button id="btn-draw" title="畫圖">🎨 畫圖</button>
       <button id="btn-assets" title="素材庫">🧩 素材庫</button>
+      <button id="btn-ui" title="UI 元件">🧱 UI</button>
       <button id="btn-symbols" title="特殊符號">🔣 符號</button>
       <button id="btn-contact" title="聯絡作者 (lushixiaotian@gmail.com)">📧 信箱</button>
       <div class="spacer"></div>
@@ -40,9 +41,67 @@
         </div>
         <div id="asset-list" class="asset-list"></div>
       </aside>
+      <aside id="ui-panel" hidden>
+        <div class="panel-header"><span>🧱 UI 元件</span></div>
+        <label class="ui-field">
+          <span>顯示文字</span>
+          <input id="ui-label" type="text" value="開始遊戲" maxlength="30">
+        </label>
+        <div class="ui-component-list">
+          <button type="button" class="ui-component ui-text-component" data-ui-type="text">
+            <span class="ui-component-preview">Aa</span>
+            <span><b>文字</b><small>加入一般文字</small></span>
+          </button>
+          <button type="button" class="ui-component ui-input-component" data-ui-type="input">
+            <span class="ui-component-preview"></span>
+            <span><b>輸入框</b><small>簡潔白底輸入欄</small></span>
+          </button>
+          <button type="button" class="ui-component ui-button-component" data-ui-type="button">
+            <span class="ui-component-preview">開始</span>
+            <span><b>按鈕</b><small>GameBook 內建按鈕</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="image">
+            <span class="ui-component-preview">🖼️</span>
+            <span><b>圖片</b><small>顯示素材庫圖片</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="panel">
+            <span class="ui-component-preview ui-preview-panel">選單</span>
+            <span><b>面板</b><small>整理畫面元件</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="checkbox">
+            <span class="ui-component-preview">☑</span>
+            <span><b>勾選框</b><small>開啟或關閉設定</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="slider">
+            <span class="ui-component-preview">━━●━</span>
+            <span><b>滑桿</b><small>控制數值大小</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="progress">
+            <span class="ui-component-preview ui-preview-progress"><i></i></span>
+            <span><b>進度條</b><small>血量、經驗與時間</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="dialog">
+            <span class="ui-component-preview">💬</span>
+            <span><b>對話框</b><small>顯示角色對話</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="options">
+            <span class="ui-component-preview">◉ ○ ○</span>
+            <span><b>選項按鈕</b><small>簡單／普通／困難</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="list">
+            <span class="ui-component-preview">選擇⌄</span>
+            <span><b>清單</b><small>選角色、關卡或道具</small></span>
+          </button>
+          <button type="button" class="ui-component" data-ui-type="toast">
+            <span class="ui-component-preview">✨ 過關</span>
+            <span><b>提示框</b><small>顯示重要訊息</small></span>
+          </button>
+        </div>
+        <p class="ui-panel-hint">點一下加入 Scene，再直接拖曳或縮放。</p>
+      </aside>
     </main>
   </div>
-  <input type="file" id="file-upload" accept="image/*,audio/*" hidden>
+  <input type="file" id="file-upload" accept="image/*,audio/*" multiple hidden>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

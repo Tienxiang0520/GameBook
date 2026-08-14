@@ -44,8 +44,9 @@ export async function importGame(file) {
         : /\.mp3$/i.test(name) ? 'audio/mpeg'
         : /\.wav$/i.test(name) ? 'audio/wav'
         : 'audio/ogg'
-      addUploadedAsset(name, 'data:' + mime + ';base64,' + base64)
-      importedAssets.push(name)
+      if (await addUploadedAsset(name, 'data:' + mime + ';base64,' + base64)) {
+        importedAssets.push(name)
+      }
     }
   }
   return { code, assets: importedAssets }

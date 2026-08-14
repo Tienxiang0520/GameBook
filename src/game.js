@@ -2,6 +2,55 @@
 // 所有 Python 指令操作的「世界」都住在這裡。
 
 const SPRITE_COLORS = ['#ef5350', '#42a5f5', '#ffca28', '#66bb6a', '#ab47bc', '#ff7043']
+const NAMED_TINTS = {
+  '紅色': '#ef5350', '橘色': '#ff9800', '黃色': '#fdd835', '綠色': '#43a047',
+  '藍色': '#1e88e5', '紫色': '#8e24aa', '黑色': '#263238', '白色': '#ffffff',
+}
+
+const CONTROL_KEY_MAP = {
+  '→': 'ArrowRight', '←': 'ArrowLeft', '↑': 'ArrowUp', '↓': 'ArrowDown',
+  right: 'ArrowRight', left: 'ArrowLeft', up: 'ArrowUp', down: 'ArrowDown',
+  space: ' ', '空白': ' ', '空白鍵': ' ',
+}
+
+function normalizeControlKey(value, fallback) {
+  const key = String(value ?? '').trim()
+  if (!key) return fallback
+  const mapped = CONTROL_KEY_MAP[key] ?? CONTROL_KEY_MAP[key.toLowerCase()]
+  return mapped ?? (key.length === 1 ? key.toLowerCase() : key)
+}
+
+function normalizeTint(color) {
+  const value = String(color ?? '').trim()
+  if (!value || value === '原色') return null
+  return NAMED_TINTS[value] || value
+}
+
+function contrastColor(color, light = '#ffffff', dark = '#263238') {
+  const match = String(color || '').match(/^#([0-9a-f]{6})$/i)
+  if (!match) return light
+  const value = Number.parseInt(match[1], 16)
+  const r = value >> 16
+  const g = (value >> 8) & 255
+  const b = value & 255
+  return (r * 299 + g * 587 + b * 114) / 1000 > 165 ? dark : light
+}
+
+function controlSpeed(value, fallback = 180) {
+  const raw = value && typeof value === 'object'
+    ? (value.速度 ?? value.speed ?? fallback)
+    : (value ?? fallback)
+  const speed = Number(raw)
+  return Number.isFinite(speed) ? Math.max(0, Math.min(1000, speed)) : fallback
+}
+
+function movementSpeed(value, fallback = 200) {
+  const raw = value && typeof value === 'object'
+    ? (value.速度 ?? value.speed ?? fallback)
+    : (value ?? fallback)
+  const speed = Number(raw)
+  return Number.isFinite(speed) ? Math.max(1, Math.min(1000, speed)) : fallback
+}
 
 export class GameWorld {
   constructor(canvas) {
@@ -15,6 +64,9 @@ export class GameWorld {
     this.sprites = new Set()          // 改為 Set，支援同名角色共存
     this.background = { color: '#c8e6c9' } // 預設草地綠
     this.texts = []
+    this.uiElements = []
+    this.movementQueue = []
+    this.activeMovement = null
   }
 
   setBackgroundColor(color) {
@@ -37,51 +89,97 @@ export class GameWorld {
       h: size,
       color: SPRITE_COLORS[this.sprites.size % SPRITE_COLORS.length],
       visible: true,
+      sceneMeta: null,
+      tintColor: null,
+      tintCache: null,
+      clicked: false,
+      arrowControlSpeed: 0,
+      controlKeys: null,
+      controlBounceX: 1,
+      controlBounceY: 1,
+      controlVelocityX: 0,
+      controlVelocityY: 0,
+      lastControlInputX: 0,
+      lastControlInputY: 0,
+      velocityX: 0,
+      velocityY: 0,
+      stayOnScreen: false,
+      bounceOnEdge: false,
     }
 
     // ── 角色方法（第 8 步）────────────────────
     // 用 closure 綁定 sprite，Pyodide 的 JSProxy 呼叫時沒有 this 問題
-    sprite.往右 = (步數 = 10) => { sprite.x += 步數 }
-    sprite.往左 = (步數 = 10) => { sprite.x -= 步數 }
-    sprite.往上 = (步數 = 10) => { sprite.y -= 步數 }
-    sprite.往下 = (步數 = 10) => { sprite.y += 步數 }
-    sprite.位置 = (x, y) => { sprite.x = x; sprite.y = y }
+    sprite.往右 = (步數 = 10, 速度 = 200) => { world.queueMovement(sprite, Number(步數) || 0, 0, 速度) }
+    sprite.往左 = (步數 = 10, 速度 = 200) => { world.queueMovement(sprite, -(Number(步數) || 0), 0, 速度) }
+    sprite.往上 = (步數 = 10, 速度 = 200) => { world.queueMovement(sprite, 0, -(Number(步數) || 0), 速度) }
+    sprite.往下 = (步數 = 10, 速度 = 200) => { world.queueMovement(sprite, 0, Number(步數) || 0, 速度) }
+    sprite.使用方向鍵 = (速度 = 180) => {
+      sprite.arrowControlSpeed = controlSpeed(速度)
+      sprite.controlKeys = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }
+      sprite.controlBounceX = 1
+      sprite.controlBounceY = 1
+    }
+    sprite.使用按鍵 = (左 = 'a', 右 = 'd', 上 = 'w', 下 = 's', 速度 = 180) => {
+      sprite.arrowControlSpeed = controlSpeed(速度)
+      sprite.controlKeys = {
+        left: normalizeControlKey(左, 'a'),
+        right: normalizeControlKey(右, 'd'),
+        up: normalizeControlKey(上, 'w'),
+        down: normalizeControlKey(下, 's'),
+      }
+      sprite.controlBounceX = 1
+      sprite.controlBounceY = 1
+    }
+    const setContinuousDirection = (x, y, speed = 50) => {
+      const value = controlSpeed(speed, 50)
+      sprite.velocityX = x * value
+      sprite.velocityY = y * value
+    }
+    sprite.持續往右 = (速度 = 50) => { setContinuousDirection(1, 0, 速度) }
+    sprite.持續往左 = (速度 = 50) => { setContinuousDirection(-1, 0, 速度) }
+    sprite.持續往上 = (速度 = 50) => { setContinuousDirection(0, -1, 速度) }
+    sprite.持續往下 = (速度 = 50) => { setContinuousDirection(0, 1, 速度) }
+    sprite.停止移動 = () => { sprite.velocityX = 0; sprite.velocityY = 0 }
+    sprite.留在畫面內 = () => { sprite.stayOnScreen = true }
+    sprite.碰到邊緣就反彈 = () => { sprite.bounceOnEdge = true }
+    sprite.設定位置 = (x, y) => { sprite.x = Number(x); sprite.y = Number(y) }
+    sprite.取得X = () => sprite.x
+    sprite.取得Y = () => sprite.y
     sprite.隱藏 = () => { sprite.visible = false }
     sprite.出現 = () => { sprite.visible = true }
+    sprite.顏色 = (顏色 = '原色') => {
+      sprite.tintColor = normalizeTint(顏色)
+      sprite.tintCache = null
+      world.render()
+    }
+    sprite.被點擊 = () => {
+      const clicked = sprite.clicked
+      sprite.clicked = false
+      return clicked
+    }
     const destroy = () => { world.removeSprite(sprite) }
     sprite.刪除 = destroy
     sprite.移除 = destroy
     sprite.消滅 = destroy
     sprite.銷毀 = destroy
-    sprite.碰到 = (其他) => {
-      // 雙方如果有任何一方被隱藏，就不算碰撞
-      if (!sprite.visible) return false
-
-      // 若其他是字串（例如 "金幣"），回傳第一個碰到的該類角色物件
-      if (typeof 其他 === 'string') {
-        for (const o of world.sprites) {
-          if (o === sprite || o.name !== 其他 || !o.visible) continue
-          if (sprite.x < o.x + o.w && sprite.x + sprite.w > o.x &&
-              sprite.y < o.y + o.h && sprite.y + sprite.h > o.y) {
-            return o // 回傳被碰到的物件，這樣 Python 端能直接拿到它
-          }
+    const overlaps = (other) => Boolean(
+      sprite.visible && other && other !== sprite && other.visible && world.sprites.has(other) &&
+      sprite.x < other.x + other.w && sprite.x + sprite.w > other.x &&
+      sprite.y < other.y + other.h && sprite.y + sprite.h > other.y
+    )
+    const findCollision = (other) => {
+      if (!sprite.visible) return null
+      if (typeof other === 'string') {
+        for (const candidate of world.sprites) {
+          if (candidate.name === other && overlaps(candidate)) return candidate
         }
-        return false
-      } 
-      // 若其他是物件（例如 金幣1），直接檢查該物件
-      else if (其他 && typeof 其他 === 'object') {
-        const o = 其他
-        // 如果對方被隱藏，或者已經從世界上刪除，就不算碰撞
-        if (!o.visible || !world.sprites.has(o)) return false
-
-        if (sprite.x < o.x + o.w && sprite.x + sprite.w > o.x &&
-            sprite.y < o.y + o.h && sprite.y + sprite.h > o.y) {
-          return o // 回傳被碰到的自己，作為 True 使用
-        }
-        return false
+        return null
       }
-      return false
+      return overlaps(other) ? other : null
     }
+    // 基礎判斷固定回傳布林值；需要取得角色時使用「碰到哪一個」。
+    sprite.碰到 = (其他) => Boolean(findCollision(其他))
+    sprite.碰到哪一個 = (名稱) => typeof 名稱 === 'string' ? findCollision(名稱) : null
     sprite.跳 = (高度 = 40) => {
       if (sprite.isJumping) return // 防連跳：還在空中時不能再跳
       sprite.isJumping = true
@@ -104,8 +202,147 @@ export class GameWorld {
       requestAnimationFrame(tick)
     }
 
+    // 英文指令別名：教學可切換成英文，功能與中文完全相同。
+    Object.assign(sprite, {
+      move_right: sprite.往右, move_left: sprite.往左, move_up: sprite.往上, move_down: sprite.往下,
+      use_arrow_keys: sprite.使用方向鍵, use_keys: sprite.使用按鍵,
+      keep_moving_right: sprite.持續往右, keep_moving_left: sprite.持續往左,
+      keep_moving_up: sprite.持續往上, keep_moving_down: sprite.持續往下,
+      stop_moving: sprite.停止移動,
+      stay_on_screen: sprite.留在畫面內, bounce_on_edge: sprite.碰到邊緣就反彈,
+      set_position: sprite.設定位置, get_x: sprite.取得X, get_y: sprite.取得Y,
+      hide: sprite.隱藏, show: sprite.出現, set_color: sprite.顏色,
+      is_clicked: sprite.被點擊, delete: sprite.刪除, remove: sprite.移除, destroy: sprite.銷毀,
+      collides: sprite.碰到, collided_with: sprite.碰到哪一個, jump: sprite.跳,
+    })
+
     this.sprites.add(sprite)
     return sprite
+  }
+
+  queueMovement(sprite, dx, dy, speed = 200) {
+    if (!sprite || (!dx && !dy)) return
+    this.movementQueue.push({ sprite, dx, dy, speed: movementSpeed(speed) })
+  }
+
+  updateMovementQueue(seconds) {
+    let remainingTime = Math.max(0, Math.min(0.1, Number(seconds) || 0))
+    while (remainingTime > 0) {
+      if (!this.activeMovement) {
+        const next = this.movementQueue.shift()
+        if (!next) return
+        const distance = Math.hypot(next.dx, next.dy)
+        this.activeMovement = {
+          ...next,
+          startX: next.sprite.x,
+          startY: next.sprite.y,
+          targetX: next.sprite.x + next.dx,
+          targetY: next.sprite.y + next.dy,
+          distance,
+          travelled: 0,
+        }
+      }
+
+      const action = this.activeMovement
+      if (!this.sprites.has(action.sprite)) {
+        this.activeMovement = null
+        continue
+      }
+      const distanceLeft = action.distance - action.travelled
+      const possibleDistance = action.speed * remainingTime
+      if (possibleDistance >= distanceLeft) {
+        action.sprite.x = action.targetX
+        action.sprite.y = action.targetY
+        remainingTime -= distanceLeft / action.speed
+        this.activeMovement = null
+        continue
+      }
+      action.travelled += possibleDistance
+      const progress = action.travelled / action.distance
+      action.sprite.x = action.startX + action.dx * progress
+      action.sprite.y = action.startY + action.dy * progress
+      remainingTime = 0
+    }
+  }
+
+  clearMovementQueue() {
+    this.movementQueue = []
+    this.activeMovement = null
+  }
+
+  movementState() {
+    const action = this.activeMovement
+    return {
+      active: action ? action.sprite.name : null,
+      queued: this.movementQueue.length,
+    }
+  }
+
+  hasPendingMovement() {
+    return Boolean(this.activeMovement || this.movementQueue.length)
+  }
+
+  updateAutonomousMovement(seconds) {
+    const dt = Math.max(0, Math.min(0.1, Number(seconds) || 0))
+    if (!dt) return
+    const queuedSprites = new Set(this.movementQueue.map((action) => action.sprite))
+    if (this.activeMovement) queuedSprites.add(this.activeMovement.sprite)
+    for (const sprite of this.sprites) {
+      if (!sprite.visible || queuedSprites.has(sprite)) continue
+      sprite.x += (sprite.velocityX || 0) * dt
+      sprite.y += (sprite.velocityY || 0) * dt
+    }
+  }
+
+  updateBoundaries() {
+    for (const sprite of this.sprites) {
+      if (!sprite.stayOnScreen && !sprite.bounceOnEdge) continue
+      const maxX = Math.max(0, this.canvas.width - sprite.w)
+      const maxY = Math.max(0, this.canvas.height - sprite.h)
+      if (sprite.x < 0) {
+        sprite.x = 0
+        if (sprite.bounceOnEdge && sprite.velocityX < 0) sprite.velocityX *= -1
+        if (sprite.bounceOnEdge && sprite.controlVelocityX < 0) sprite.controlBounceX *= -1
+      } else if (sprite.x > maxX) {
+        sprite.x = maxX
+        if (sprite.bounceOnEdge && sprite.velocityX > 0) sprite.velocityX *= -1
+        if (sprite.bounceOnEdge && sprite.controlVelocityX > 0) sprite.controlBounceX *= -1
+      }
+      if (sprite.y < 0) {
+        sprite.y = 0
+        if (sprite.bounceOnEdge && sprite.velocityY < 0) sprite.velocityY *= -1
+        if (sprite.bounceOnEdge && sprite.controlVelocityY < 0) sprite.controlBounceY *= -1
+      } else if (sprite.y > maxY) {
+        sprite.y = maxY
+        if (sprite.bounceOnEdge && sprite.velocityY > 0) sprite.velocityY *= -1
+        if (sprite.bounceOnEdge && sprite.controlVelocityY > 0) sprite.controlBounceY *= -1
+      }
+    }
+  }
+
+  updatePlayerControls(pressedKeys, seconds) {
+    const dt = Math.max(0, Math.min(0.1, Number(seconds) || 0))
+    if (!dt) return
+    for (const sprite of this.sprites) {
+      const speed = sprite.arrowControlSpeed || 0
+      if (!speed || !sprite.visible) {
+        sprite.controlVelocityX = 0
+        sprite.controlVelocityY = 0
+        continue
+      }
+      const keys = sprite.controlKeys || { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }
+      const inputX = Number(pressedKeys.has(keys.right)) - Number(pressedKeys.has(keys.left))
+      const inputY = Number(pressedKeys.has(keys.down)) - Number(pressedKeys.has(keys.up))
+
+      if (!inputX || (sprite.lastControlInputX && inputX !== sprite.lastControlInputX)) sprite.controlBounceX = 1
+      if (!inputY || (sprite.lastControlInputY && inputY !== sprite.lastControlInputY)) sprite.controlBounceY = 1
+      sprite.lastControlInputX = inputX
+      sprite.lastControlInputY = inputY
+      sprite.controlVelocityX = inputX * speed * sprite.controlBounceX
+      sprite.controlVelocityY = inputY * speed * sprite.controlBounceY
+      sprite.x += sprite.controlVelocityX * dt
+      sprite.y += sprite.controlVelocityY * dt
+    }
   }
 
   getSprite(name) {
@@ -128,14 +365,104 @@ export class GameWorld {
     }
   }
 
-  addText(text) {
+  addText(text, x = null, y = null, size = null, color = null, dedupe = true) {
+    const world = this
+    const textItem = {
+      text: String(text),
+      x: x == null ? this.canvas.width / 2 : Number(x),
+      y: y == null ? 60 : Number(y),
+      size: size == null ? 24 : Math.max(12, Math.min(120, Number(size))),
+      color: normalizeTint(color) || '#333333',
+      visible: true,
+      sceneMeta: null,
+    }
+    textItem.設定位置 = (新X, 新Y) => { textItem.x = Number(新X); textItem.y = Number(新Y) }
+    textItem.大小 = (新大小) => { textItem.size = Math.max(12, Math.min(120, Number(新大小))) }
+    textItem.顏色 = (新顏色 = '黑色') => { textItem.color = normalizeTint(新顏色) || '#333333'; world.render() }
+    textItem.內容 = (新內容) => { textItem.text = String(新內容); world.render() }
+    textItem.隱藏 = () => { textItem.visible = false }
+    textItem.出現 = () => { textItem.visible = true }
+    Object.assign(textItem, {
+      set_position: textItem.設定位置, set_size: textItem.大小, set_color: textItem.顏色,
+      set_text: textItem.內容, hide: textItem.隱藏, show: textItem.出現,
+    })
+
     // 同一句話連續出現時原地更新，避免每幀疊加（例如碰到時的提示文字）
     const last = this.texts[this.texts.length - 1]
-    if (last && last.text === text) {
-      last.x = this.canvas.width / 2
-      return
+    if (dedupe && last && last.text === textItem.text) {
+      Object.assign(last, {
+        x: textItem.x,
+        y: textItem.y,
+        size: textItem.size,
+        color: textItem.color,
+      })
+      return last
     }
-    this.texts.push({ text, x: this.canvas.width / 2, y: 60 })
+    this.texts.push(textItem)
+    return textItem
+  }
+
+  addUiElement(type, label, x = null, y = null, width = null, height = null) {
+    const world = this
+    const isButton = type === 'button'
+    const item = {
+      type,
+      label: String(label ?? ''),
+      x: x == null ? 220 : Number(x),
+      y: y == null ? (isButton ? 220 : 160) : Number(y),
+      w: Math.max(80, Number(width ?? (isButton ? 180 : 220))),
+      h: Math.max(36, Number(height ?? (isButton ? 56 : 46))),
+      visible: true,
+      clicked: false,
+      checked: false,
+      value: 60,
+      selectedIndex: 0,
+      image: null,
+      tintColor: null,
+      sceneMeta: null,
+    }
+    item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
+    item.設定位置 = (新X, 新Y) => { item.x = Number(新X); item.y = Number(新Y) }
+    item.大小 = (新寬度, 新高度) => {
+      item.w = Math.max(80, Number(新寬度))
+      item.h = Math.max(36, Number(新高度 ?? 新寬度))
+    }
+    item.內容 = (新內容 = undefined) => {
+      if (新內容 === undefined) return item.label
+      item.label = String(新內容)
+      item.options = item.label.split(/\s*(?:\/|、|\|)\s*/).filter(Boolean)
+      world.render()
+      return item.label
+    }
+    item.數值 = (新數值 = undefined) => {
+      if (新數值 === undefined) return item.value
+      item.value = Math.max(0, Math.min(100, Number(新數值)))
+      world.render()
+      return item.value
+    }
+    item.已勾選 = () => item.checked
+    item.設定勾選 = (狀態 = true) => { item.checked = Boolean(狀態); world.render() }
+    item.選擇 = () => item.options[item.selectedIndex] || item.label
+    item.顏色 = (顏色 = '原色') => { item.tintColor = normalizeTint(顏色); world.render() }
+    item.隱藏 = () => { item.visible = false; world.render() }
+    item.出現 = () => { item.visible = true; world.render() }
+    item.被點擊 = () => {
+      const clicked = item.clicked
+      item.clicked = false
+      return clicked
+    }
+    Object.assign(item, {
+      set_position: item.設定位置, set_size: item.大小, set_text: item.內容,
+      get_value: item.數值, set_value: item.數值,
+      is_checked: item.已勾選, set_checked: item.設定勾選, selected: item.選擇,
+      set_color: item.顏色, hide: item.隱藏, show: item.出現, is_clicked: item.被點擊,
+    })
+    this.uiElements.push(item)
+    return item
+  }
+
+  removeUiElement(target) {
+    this.uiElements = this.uiElements.filter((item) => item !== target)
   }
 
   // AABB 碰撞（保留向下相容）
@@ -145,6 +472,43 @@ export class GameWorld {
     if (!s1 || !s2) return false
     return s1.x < s2.x + s2.w && s1.x + s1.w > s2.x &&
            s1.y < s2.y + s2.h && s1.y + s1.h > s2.y
+  }
+
+  clickAt(x, y) {
+    for (let i = this.uiElements.length - 1; i >= 0; i--) {
+      const item = this.uiElements[i]
+      if (!item.visible) continue
+      if (x >= item.x && x <= item.x + item.w && y >= item.y && y <= item.y + item.h) {
+        item.clicked = true
+        if (item.type === 'checkbox') item.checked = !item.checked
+        if (item.type === 'slider') item.value = Math.max(0, Math.min(100, (x - item.x - 12) / Math.max(1, item.w - 24) * 100))
+        if (item.type === 'options' && item.options.length) {
+          item.selectedIndex = Math.max(0, Math.min(item.options.length - 1, Math.floor((x - item.x) / (item.w / item.options.length))))
+        }
+        if (item.type === 'list' && item.options.length) {
+          item.selectedIndex = (item.selectedIndex + 1) % item.options.length
+        }
+        this.render()
+        return item
+      }
+    }
+    const sprites = [...this.sprites]
+    for (let i = sprites.length - 1; i >= 0; i--) {
+      const sprite = sprites[i]
+      if (!sprite.visible) continue
+      if (x >= sprite.x && x <= sprite.x + sprite.w &&
+          y >= sprite.y && y <= sprite.y + sprite.h) {
+        sprite.clicked = true
+        return sprite
+      }
+    }
+    return null
+  }
+
+  dragUiAt(item, x) {
+    if (!item || item.type !== 'slider') return
+    item.value = Math.max(0, Math.min(100, (x - item.x - 12) / Math.max(1, item.w - 24) * 100))
+    this.render()
   }
 
   render() {
@@ -160,9 +524,9 @@ export class GameWorld {
     for (const s of this.sprites) {
       if (!s.visible) continue
       if (s.image) {
-        ctx.drawImage(s.image, s.x, s.y, s.w, s.h)
+        ctx.drawImage(this.spriteImage(s), s.x, s.y, s.w, s.h)
       } else {
-        ctx.fillStyle = s.color
+        ctx.fillStyle = s.tintColor || s.color
         ctx.fillRect(s.x, s.y, s.w, s.h)
         ctx.strokeStyle = '#333'
         ctx.strokeRect(s.x, s.y, s.w, s.h)
@@ -172,12 +536,312 @@ export class GameWorld {
         ctx.fillText(s.name, s.x + s.w / 2, s.y + s.h / 2 + 3)
       }
     }
+    // 面板先畫，讓後加入或重疊的控制項保持可讀。
+    for (const item of this.uiElements.filter((entry) => entry.type === 'panel')) {
+      if (item.visible) this.drawPanel(item)
+    }
+    for (const item of this.uiElements.filter((entry) => entry.type !== 'panel')) {
+      if (!item.visible) continue
+      const drawers = {
+        button: () => this.drawBuiltInButton(item),
+        input: () => this.drawSimpleInput(item),
+        image: () => this.drawUiImage(item),
+        checkbox: () => this.drawCheckbox(item),
+        slider: () => this.drawSlider(item),
+        progress: () => this.drawProgress(item),
+        dialog: () => this.drawDialog(item),
+        options: () => this.drawOptions(item),
+        list: () => this.drawList(item),
+        toast: () => this.drawToast(item),
+      }
+      ;(drawers[item.type] || (() => this.drawSimpleInput(item)))()
+    }
     // 文字
-    ctx.fillStyle = '#333'
-    ctx.font = '24px "Microsoft JhengHei", sans-serif'
     ctx.textAlign = 'center'
     for (const t of this.texts) {
+      if (!t.visible) continue
+      ctx.fillStyle = t.color || '#333333'
+      ctx.font = `${t.size || 24}px "Microsoft JhengHei", sans-serif`
       ctx.fillText(t.text, t.x, t.y)
     }
+  }
+
+  roundedRectPath(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2)
+    ctx.beginPath()
+    ctx.moveTo(x + r, y)
+    ctx.lineTo(x + width - r, y)
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r)
+    ctx.lineTo(x + width, y + height - r)
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height)
+    ctx.lineTo(x + r, y + height)
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r)
+    ctx.lineTo(x, y + r)
+    ctx.quadraticCurveTo(x, y, x + r, y)
+    ctx.closePath()
+  }
+
+  drawBuiltInButton(item) {
+    const { ctx } = this
+    ctx.save()
+    const radius = Math.max(7, Math.min(16, item.h * 0.24))
+    this.roundedRectPath(ctx, item.x, item.y, item.w, item.h, radius)
+    const color = item.tintColor || '#ff9800'
+    ctx.fillStyle = color
+    ctx.fill()
+    ctx.strokeStyle = item.tintColor || '#e67800'
+    ctx.lineWidth = Math.max(2, Math.min(4, item.h * 0.07))
+    ctx.stroke()
+
+    // 上緣淡淡的亮面，縮放時仍保持乾淨。
+    this.roundedRectPath(ctx, item.x + 4, item.y + 4, Math.max(1, item.w - 8), Math.max(1, item.h * 0.34), Math.max(4, radius - 4))
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'
+    ctx.fill()
+
+    ctx.fillStyle = contrastColor(color)
+    ctx.font = `bold ${Math.max(14, Math.min(26, item.h * 0.38))}px "Microsoft JhengHei", sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(item.label, item.x + item.w / 2, item.y + item.h / 2 + 1)
+    ctx.restore()
+  }
+
+  drawSimpleInput(item) {
+    const { ctx } = this
+    ctx.save()
+    ctx.fillStyle = item.tintColor || 'rgba(255, 255, 255, 0.94)'
+    if (item.tintColor) ctx.globalAlpha = 0.22
+    ctx.fillRect(item.x, item.y, item.w, item.h)
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = item.tintColor || '#7d8b91'
+    ctx.lineWidth = 2
+    ctx.strokeRect(item.x, item.y, item.w, item.h)
+    ctx.fillStyle = '#7a858a'
+    ctx.font = `${Math.max(14, Math.min(22, item.h * 0.4))}px "Microsoft JhengHei", sans-serif`
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(item.label, item.x + 12, item.y + item.h / 2, Math.max(1, item.w - 24))
+    ctx.restore()
+  }
+
+  drawPanel(item) {
+    const { ctx } = this
+    ctx.save()
+    this.roundedRectPath(ctx, item.x, item.y, item.w, item.h, 14)
+    ctx.fillStyle = item.tintColor || '#ffffff'
+    ctx.globalAlpha = item.tintColor ? 0.3 : 0.78
+    ctx.fill()
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = item.tintColor || 'rgba(69, 90, 100, 0.45)'
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.fillStyle = '#455a64'
+    ctx.font = 'bold 16px "Microsoft JhengHei", sans-serif'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.fillText(item.label, item.x + 14, item.y + 12, item.w - 28)
+    ctx.restore()
+  }
+
+  drawUiImage(item) {
+    const { ctx } = this
+    ctx.save()
+    if (item.image) {
+      const scale = Math.min(item.w / item.image.width, item.h / item.image.height)
+      const width = item.image.width * scale
+      const height = item.image.height * scale
+      ctx.drawImage(item.image, item.x + (item.w - width) / 2, item.y + (item.h - height) / 2, width, height)
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'
+      ctx.fillRect(item.x, item.y, item.w, item.h)
+      ctx.strokeStyle = '#90a4ae'
+      ctx.strokeRect(item.x, item.y, item.w, item.h)
+      ctx.fillStyle = '#607d8b'
+      ctx.font = '14px "Microsoft JhengHei", sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(`🖼️ ${item.label}`, item.x + item.w / 2, item.y + item.h / 2, item.w - 12)
+    }
+    ctx.restore()
+  }
+
+  drawCheckbox(item) {
+    const { ctx } = this
+    const box = Math.min(26, item.h - 10)
+    ctx.save()
+    ctx.fillStyle = '#fff'
+    const accent = item.tintColor || '#43a047'
+    ctx.strokeStyle = item.tintColor || (item.checked ? accent : '#78909c')
+    ctx.lineWidth = 2
+    ctx.fillRect(item.x + 5, item.y + (item.h - box) / 2, box, box)
+    ctx.strokeRect(item.x + 5, item.y + (item.h - box) / 2, box, box)
+    if (item.checked) {
+      ctx.strokeStyle = accent
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.moveTo(item.x + 10, item.y + item.h / 2)
+      ctx.lineTo(item.x + 16, item.y + item.h / 2 + 6)
+      ctx.lineTo(item.x + 27, item.y + item.h / 2 - 7)
+      ctx.stroke()
+    }
+    this.drawUiLabel(item, item.x + box + 14, item.y + item.h / 2, 'left')
+    ctx.restore()
+  }
+
+  drawSlider(item) {
+    const { ctx } = this
+    const left = item.x + 12
+    const right = item.x + item.w - 12
+    const lineY = item.y + item.h * 0.68
+    ctx.save()
+    ctx.fillStyle = '#455a64'
+    ctx.font = '14px "Microsoft JhengHei", sans-serif'
+    ctx.textAlign = 'left'
+    ctx.fillText(`${item.label} ${Math.round(item.value)}`, item.x + 6, item.y + 16)
+    ctx.strokeStyle = '#cfd8dc'
+    ctx.lineWidth = 8
+    ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(left, lineY); ctx.lineTo(right, lineY); ctx.stroke()
+    const knobX = left + (right - left) * item.value / 100
+    const accent = item.tintColor || '#42a5f5'
+    ctx.strokeStyle = accent
+    ctx.beginPath(); ctx.moveTo(left, lineY); ctx.lineTo(knobX, lineY); ctx.stroke()
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = accent; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.arc(knobX, lineY, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    ctx.restore()
+  }
+
+  drawProgress(item) {
+    const { ctx } = this
+    ctx.save()
+    this.roundedRectPath(ctx, item.x, item.y, item.w, item.h, item.h / 2)
+    ctx.fillStyle = '#eceff1'; ctx.fill()
+    ctx.save(); ctx.clip()
+    ctx.fillStyle = item.tintColor || (item.value > 30 ? '#4caf50' : '#ef5350')
+    ctx.fillRect(item.x, item.y, item.w * item.value / 100, item.h)
+    ctx.restore()
+    ctx.strokeStyle = '#78909c'; ctx.lineWidth = 2; ctx.stroke()
+    ctx.fillStyle = '#263238'; ctx.font = 'bold 14px "Microsoft JhengHei", sans-serif'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText(`${item.label} ${Math.round(item.value)}%`, item.x + item.w / 2, item.y + item.h / 2)
+    ctx.restore()
+  }
+
+  drawDialog(item) {
+    const { ctx } = this
+    ctx.save()
+    this.roundedRectPath(ctx, item.x, item.y, item.w, item.h - 12, 12)
+    ctx.fillStyle = item.tintColor || '#ffffff'; ctx.globalAlpha = item.tintColor ? 0.22 : 0.94; ctx.fill()
+    ctx.globalAlpha = 1; ctx.strokeStyle = item.tintColor || '#546e7a'; ctx.lineWidth = 2; ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(item.x + 28, item.y + item.h - 13); ctx.lineTo(item.x + 42, item.y + item.h); ctx.lineTo(item.x + 54, item.y + item.h - 13)
+    ctx.fillStyle = item.tintColor || '#ffffff'; ctx.globalAlpha = item.tintColor ? 0.22 : 0.94; ctx.fill()
+    ctx.globalAlpha = 1; ctx.stroke()
+    ctx.fillStyle = '#37474f'; ctx.font = '16px "Microsoft JhengHei", sans-serif'
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+    ctx.fillText(item.label, item.x + 16, item.y + 16, item.w - 32)
+    ctx.restore()
+  }
+
+  drawOptions(item) {
+    const { ctx } = this
+    const options = item.options.length ? item.options : [item.label]
+    const width = item.w / options.length
+    ctx.save()
+    options.forEach((option, index) => {
+      ctx.fillStyle = index === item.selectedIndex ? (item.tintColor || '#e8f5e9') : 'rgba(255,255,255,0.92)'
+      ctx.globalAlpha = index === item.selectedIndex && item.tintColor ? 0.24 : 1
+      ctx.fillRect(item.x + width * index, item.y, width, item.h)
+      ctx.globalAlpha = 1
+      ctx.strokeStyle = index === item.selectedIndex ? (item.tintColor || '#43a047') : '#b0bec5'
+      ctx.lineWidth = 2; ctx.strokeRect(item.x + width * index, item.y, width, item.h)
+      ctx.fillStyle = '#37474f'; ctx.font = '14px "Microsoft JhengHei", sans-serif'
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.fillText(`${index === item.selectedIndex ? '●' : '○'} ${option}`, item.x + width * (index + 0.5), item.y + item.h / 2, width - 8)
+    })
+    ctx.restore()
+  }
+
+  drawList(item) {
+    const selected = item.options[item.selectedIndex] || item.label
+    this.drawSimpleInput({ ...item, label: selected })
+    const { ctx } = this
+    ctx.save(); ctx.fillStyle = '#455a64'; ctx.font = '18px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'
+    ctx.fillText('⌄', item.x + item.w - 10, item.y + item.h / 2); ctx.restore()
+  }
+
+  drawToast(item) {
+    const { ctx } = this
+    ctx.save()
+    this.roundedRectPath(ctx, item.x, item.y, item.w, item.h, 12)
+    const color = item.tintColor || '#263238'
+    ctx.fillStyle = color; ctx.globalAlpha = item.tintColor ? 0.92 : 0.9; ctx.fill(); ctx.globalAlpha = 1
+    ctx.fillStyle = contrastColor(color); ctx.font = 'bold 16px "Microsoft JhengHei", sans-serif'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillText(`✨ ${item.label}`, item.x + item.w / 2, item.y + item.h / 2, item.w - 20)
+    ctx.restore()
+  }
+
+  drawUiLabel(item, x, y, align = 'center') {
+    const { ctx } = this
+    ctx.fillStyle = '#37474f'
+    ctx.font = '15px "Microsoft JhengHei", sans-serif'
+    ctx.textAlign = align
+    ctx.textBaseline = 'middle'
+    ctx.fillText(item.label, x, y, Math.max(1, item.w - (x - item.x) - 8))
+  }
+
+  spriteImage(sprite) {
+    if (!sprite.tintColor) return sprite.image
+    const width = Math.max(1, Math.round(sprite.w))
+    const height = Math.max(1, Math.round(sprite.h))
+    const cache = sprite.tintCache
+    if (cache && cache.image === sprite.image && cache.color === sprite.tintColor &&
+        cache.width === width && cache.height === height) return cache.canvas
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(sprite.image, 0, 0, width, height)
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.globalAlpha = 0.58
+    ctx.fillStyle = sprite.tintColor
+    ctx.fillRect(0, 0, width, height)
+    sprite.tintCache = { image: sprite.image, color: sprite.tintColor, width, height, canvas }
+    return canvas
+  }
+
+  // Scene 編輯模式的選取框。遊戲執行時不呼叫，因此不會混進 Game 畫面。
+  textBounds(text) {
+    const ctx = this.ctx
+    ctx.save()
+    ctx.font = `${text.size || 24}px "Microsoft JhengHei", sans-serif`
+    const metrics = ctx.measureText(text.text)
+    ctx.restore()
+    const width = Math.max(12, metrics.width)
+    const height = text.size || 24
+    return { x: text.x - width / 2, y: text.y - height, w: width, h: height }
+  }
+
+  renderSelection(item) {
+    if (!item || !item.visible) return
+    const isSprite = this.sprites.has(item)
+    const isText = this.texts.includes(item)
+    const isUi = this.uiElements.includes(item)
+    if (!isSprite && !isText && !isUi) return
+    const bounds = isText ? this.textBounds(item) : item
+    const { ctx } = this
+    ctx.save()
+    ctx.strokeStyle = '#2e7d32'
+    ctx.lineWidth = 2
+    ctx.setLineDash([6, 4])
+    ctx.strokeRect(bounds.x - 3, bounds.y - 3, bounds.w + 6, bounds.h + 6)
+    ctx.setLineDash([])
+    const handleSize = 12
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(bounds.x + bounds.w - handleSize / 2, bounds.y + bounds.h - handleSize / 2, handleSize, handleSize)
+    ctx.strokeStyle = '#2e7d32'
+    ctx.strokeRect(bounds.x + bounds.w - handleSize / 2, bounds.y + bounds.h - handleSize / 2, handleSize, handleSize)
+    ctx.restore()
   }
 }

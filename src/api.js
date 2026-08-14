@@ -42,7 +42,67 @@ const KEY_MAP = {
 }
 
 export function createGameApi(world, pressedKeys) {
+  const intervals = new Map()
+  const countdowns = new Map()
+  let pausedAt = null
+
+  function now() {
+    return performance.now()
+  }
+
   return {
+    reset_runtime() {
+      intervals.clear()
+      countdowns.clear()
+      pausedAt = null
+    },
+
+    pause_runtime() {
+      if (pausedAt == null) pausedAt = now()
+    },
+
+    resume_runtime() {
+      if (pausedAt == null) return
+      const pausedFor = now() - pausedAt
+      for (const timer of intervals.values()) timer.next += pausedFor
+      for (const timer of countdowns.values()) timer.deadline += pausedFor
+      pausedAt = null
+    },
+
+    every(seconds, key) {
+      const duration = Math.max(0.01, Number(seconds) || 0) * 1000
+      const timerKey = String(key)
+      const current = now()
+      let timer = intervals.get(timerKey)
+      if (!timer || timer.duration !== duration) {
+        timer = { duration, next: current + duration }
+        intervals.set(timerKey, timer)
+        return false
+      }
+      if (current < timer.next) return false
+      do timer.next += timer.duration
+      while (timer.next <= current)
+      return true
+    },
+
+    start_countdown(name, seconds) {
+      const duration = Math.max(0, Number(seconds) || 0) * 1000
+      countdowns.set(String(name), { deadline: now() + duration, fired: false })
+    },
+
+    countdown_done(name) {
+      const timer = countdowns.get(String(name))
+      if (!timer || timer.fired || now() < timer.deadline) return false
+      timer.fired = true
+      return true
+    },
+
+    countdown_remaining(name) {
+      const timer = countdowns.get(String(name))
+      if (!timer) return 0
+      return Math.max(0, Math.ceil((timer.deadline - now()) / 1000))
+    },
+
     set_background(name) {
       // 素材庫有同名圖片就用圖片，否則用內建色
       const asset = findAsset(name, 'image')
@@ -55,10 +115,11 @@ export function createGameApi(world, pressedKeys) {
       world.setBackgroundColor(BUILTIN_BACKGROUNDS[name] || '#a5d6a7')
     },
 
-    add_sprite(name, x, y) {
+    add_sprite(name, x, y, size) {
       const sx = x == null ? 200 : x
       const sy = y == null ? 200 : y
-      const sprite = world.addSprite(String(name), null, sx, sy)
+      const spriteSize = size == null ? 32 : Math.max(16, Math.min(256, Number(size)))
+      const sprite = world.addSprite(String(name), null, sx, sy, spriteSize)
       // 素材庫有同名圖片就換上（非同步載入，載好前先顯示色塊）
       const asset = findAsset(String(name), 'image')
       if (asset) {
@@ -69,8 +130,23 @@ export function createGameApi(world, pressedKeys) {
       return sprite
     },
 
-    add_text(text) {
-      world.addText(String(text))
+    add_text(text, x, y, size, color) {
+      return world.addText(String(text), x, y, size, color)
+    },
+
+    add_ui(type, label, x, y, width, height) {
+      const uiType = String(type)
+      const uiLabel = String(label ?? '')
+      const item = world.addUiElement(uiType, uiLabel, x, y, width, height)
+      if (uiType === 'image') {
+        const asset = findAsset(uiLabel, 'image')
+        if (asset) {
+          loadAssetImage(asset)
+            .then((image) => { item.image = image; world.render() })
+            .catch(() => {})
+        }
+      }
+      return item
     },
 
     is_key_down(key) {
@@ -129,21 +205,57 @@ export function createGameApi(world, pressedKeys) {
     },
 
     remove_sprite(target) {
-      world.removeSprite(target)
+      if (world.uiElements.includes(target)) world.removeUiElement(target)
+      else world.removeSprite(target)
     },
   }
 }
 
 // 每次執行前注入 Python 全域的中文指令
 export const PYTHON_BOOTSTRAP = `
+import inspect as _gb_inspect
+
 def 背景(名字):
     __gb.set_background(名字)
 
-def 角色(名字, x=None, y=None):
-    return __gb.add_sprite(名字, x, y)
+def 角色(名字, x=None, y=None, 大小=None):
+    return __gb.add_sprite(名字, x, y, 大小)
 
-def 文字(內容):
-    __gb.add_text(內容)
+def 文字(內容, x=None, y=None, 大小=None, 顏色=None):
+    return __gb.add_text(內容, x, y, 大小, 顏色)
+
+def 輸入框(提示="請輸入文字", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("input", 提示, x, y, 寬度, 高度)
+
+def 按鈕(內容="按鈕", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("button", 內容, x, y, 寬度, 高度)
+
+def 圖片(素材="貓", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("image", 素材, x, y, 寬度, 高度)
+
+def 面板(標題="選單", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("panel", 標題, x, y, 寬度, 高度)
+
+def 勾選框(內容="開啟音效", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("checkbox", 內容, x, y, 寬度, 高度)
+
+def 滑桿(內容="音量", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("slider", 內容, x, y, 寬度, 高度)
+
+def 進度條(內容="血量", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("progress", 內容, x, y, 寬度, 高度)
+
+def 對話框(內容="你好！", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("dialog", 內容, x, y, 寬度, 高度)
+
+def 選項按鈕(選項="簡單 / 普通 / 困難", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("options", 選項, x, y, 寬度, 高度)
+
+def 清單(選項="貓 / 狗 / 兔子", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("list", 選項, x, y, 寬度, 高度)
+
+def 提示框(內容="過關！", x=None, y=None, 寬度=None, 高度=None):
+    return __gb.add_ui("toast", 內容, x, y, 寬度, 高度)
 
 def 按著(鍵):
     return __gb.is_key_down(鍵)
@@ -157,6 +269,21 @@ def 音樂(名字):
 def 停音樂():
     __gb.stop_music()
 
+def 每隔(秒數, 名字=None):
+    if 名字 is None:
+        _frame = _gb_inspect.currentframe().f_back
+        名字 = f"{_frame.f_code.co_name}:{_frame.f_lineno}"
+    return __gb.every(秒數, 名字)
+
+def 倒數(名字, 秒數):
+    __gb.start_countdown(名字, 秒數)
+
+def 時間到(名字):
+    return __gb.countdown_done(名字)
+
+def 剩餘時間(名字):
+    return __gb.countdown_remaining(名字)
+
 def 刪除(目標):
     __gb.remove_sprite(目標)
 
@@ -168,4 +295,31 @@ def 消滅(目標):
 
 def 銷毀(目標):
     __gb.remove_sprite(目標)
+
+# English aliases (same behavior as the Chinese commands)
+background = 背景
+sprite = 角色
+text = 文字
+input_box = 輸入框
+button = 按鈕
+image = 圖片
+panel = 面板
+checkbox = 勾選框
+slider = 滑桿
+progress_bar = 進度條
+dialog = 對話框
+option_buttons = 選項按鈕
+list_box = 清單
+toast = 提示框
+key_down = 按著
+sound = 音效
+music = 音樂
+stop_music = 停音樂
+every = 每隔
+countdown = 倒數
+time_up = 時間到
+time_left = 剩餘時間
+delete = 刪除
+remove = 移除
+destroy = 銷毀
 `
